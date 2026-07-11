@@ -1,0 +1,373 @@
+@page "/patients"
+@inject IPatientService PatientService
+@inject NavigationManager NavigationManager
+
+@using System.ComponentModel.DataAnnotations
+
+<PageTitle>Patients - HealthNexus</PageTitle>
+
+<!-- Header -->
+<div class="row mb-4">
+    <div class="col">
+        <h2 class="fw-bold">Patient Management</h2>
+        <p class="text-muted">View and manage all patient records</p>
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-primary" @onclick="OpenAddPatientModal">
+            <i class="bi bi-plus-circle"></i> Add Patient
+        </button>
+    </div>
+</div>
+
+<!-- Search & Filter -->
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6 mb-2">
+                <input type="text" class="form-control" placeholder="Search by name or email..." @onchange="@((ChangeEventArgs e) => SearchPatients(e.Value?.ToString()))" />
+            </div>
+            <div class="col-md-6 mb-2">
+                <select class="form-select" @onchange="@((ChangeEventArgs e) => FilterByDoctor(e.Value?.ToString()))">
+                    <option value="">All Doctors</option>
+                    <option value="1">Dr. John Smith</option>
+                    <option value="2">Dr. Manjeet Singh</option>
+                    <option value="3">Dr. Sara Patel</option>
+                </select>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Patients Table -->
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        @if (PatientList == null)
+        {
+            <div class="text-center p-5">
+                <div class="spinner-border" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+            </div>
+        }
+        else if (PatientList.Count == 0)
+        {
+            <div class="text-center p-5 text-muted">
+                <i class="bi bi-inbox" style="font-size: 48px;"></i>
+                <p class="mt-3">No patients found</p>
+            </div>
+        }
+        else
+        {
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Patient Name</th>
+                        <th>DOB</th>
+                        <th>Gender</th>
+                        <th>Contact</th>
+                        <th>Assigned Doctor</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var patient in PatientList)
+                    {
+                        <tr class="align-middle">
+                            <td>
+                                <div class="fw-bold">@patient.FullName</div>
+                                <small class="text-muted">ID: @patient.Id</small>
+                            </td>
+                            <td>@patient.DateOfBirth.ToString("MMM dd, yyyy")</td>
+                            <td>
+                                <span class="badge bg-light text-dark">@patient.Gender</span>
+                            </td>
+                            <td>@patient.ContactNumber</td>
+                            <td>
+                                <span class="badge bg-info">@patient.AssignedDoctorName</span>
+                            </td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-primary me-2" title="View" @onclick="@(() => ViewPatient(patient.Id))">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-warning me-2" title="Edit" @onclick="@(() => EditPatient(patient))">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger" title="Delete" @onclick="@(() => DeletePatient(patient.Id))">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+<!-- Add/Edit Patient Modal -->
+<div class="modal @(showModal ? "show d-block" : "")" style="background: @(showModal ? "rgba(0,0,0,0.5)" : "transparent");">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">@(editingPatient?.Id > 0 ? "Edit Patient" : "Add New Patient")</h5>
+                <button type="button" class="btn-close" @onclick="CloseModal"></button>
+            </div>
+            <div class="modal-body">
+                <EditForm Model="patientForm" OnValidSubmit="SavePatient">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+
+                    <div class="mb-3">
+                        <label class="form-label">Full Name</label>
+                        <InputText class="form-control" @bind-Value="patientForm.FullName" />
+                        <ValidationMessage For="@(() => patientForm.FullName)" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Date of Birth</label>
+                        <InputDate class="form-control" @bind-Value="patientForm.DateOfBirth" />
+                        <ValidationMessage For="@(() => patientForm.DateOfBirth)" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Gender</label>
+                        <InputSelect class="form-select" @bind-Value="patientForm.Gender">
+                            <option value="">Select Gender</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                        </InputSelect>
+                        <ValidationMessage For="@(() => patientForm.Gender)" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Contact Number</label>
+                        <InputText class="form-control" @bind-Value="patientForm.ContactNumber" />
+                        <ValidationMessage For="@(() => patientForm.ContactNumber)" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Address</label>
+                        <InputTextArea class="form-control" @bind-Value="patientForm.Address" rows="3" />
+                        <ValidationMessage For="@(() => patientForm.Address)" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Medical History</label>
+                        <InputTextArea class="form-control" @bind-Value="patientForm.MedicalHistory" rows="3" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Assigned Doctor</label>
+                        <InputSelect class="form-select" @bind-Value="patientForm.AssignedDoctorId">
+                            <option value="0">Select Doctor</option>
+                            <option value="2">Dr. John Smith</option>
+                            <option value="3">Dr. Manjeet Singh</option>
+                            <option value="4">Dr. Sara Patel</option>
+                        </InputSelect>
+                        <ValidationMessage For="@(() => patientForm.AssignedDoctorId)" />
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @onclick="CloseModal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save Patient</button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .table th {
+        background: #f8f9fa;
+        border: none;
+        padding: 15px;
+        font-weight: 600;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #666;
+    }
+
+    .table td {
+        padding: 15px;
+        border-bottom: 1px solid #f0f0f0;
+    }
+
+    .table tbody tr:hover {
+        background: #f8f9fa;
+    }
+
+    .btn-sm {
+        padding: 5px 8px;
+        font-size: 12px;
+    }
+
+    .modal.show {
+        display: block !important;
+    }
+</style>
+
+@code {
+    private List<PatientDto> PatientList;
+    private List<PatientDto> allPatients;
+    private PatientDto editingPatient;
+    private PatientFormModel patientForm = new();
+    private bool showModal = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadPatients();
+    }
+
+    private async Task LoadPatients()
+    {
+        try
+        {
+            allPatients = await PatientService.GetAllPatientsAsync();
+            PatientList = new List<PatientDto>(allPatients);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading patients: {ex.Message}");
+        }
+    }
+
+    private void SearchPatients(string searchTerm)
+    {
+        if (string.IsNullOrWhiteSpace(searchTerm))
+        {
+            PatientList = new List<PatientDto>(allPatients);
+        }
+        else
+        {
+            PatientList = allPatients
+                .Where(p => p.FullName.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                           p.ContactNumber.Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+    }
+
+    private void FilterByDoctor(string doctorId)
+    {
+        if (string.IsNullOrWhiteSpace(doctorId))
+        {
+            PatientList = new List<PatientDto>(allPatients);
+        }
+        else if (int.TryParse(doctorId, out int docId))
+        {
+            PatientList = allPatients
+                .Where(p => p.AssignedDoctorId == docId)
+                .ToList();
+        }
+    }
+
+    private void OpenAddPatientModal()
+    {
+        editingPatient = null;
+        patientForm = new PatientFormModel();
+        showModal = true;
+    }
+
+    private void EditPatient(PatientDto patient)
+    {
+        editingPatient = patient;
+        patientForm = new PatientFormModel
+        {
+            Id = patient.Id,
+            FullName = patient.FullName,
+            DateOfBirth = patient.DateOfBirth,
+            Gender = patient.Gender,
+            ContactNumber = patient.ContactNumber,
+            Address = patient.Address,
+            MedicalHistory = patient.MedicalHistory,
+            AssignedDoctorId = patient.AssignedDoctorId
+        };
+        showModal = true;
+    }
+
+    private async Task SavePatient()
+    {
+        try
+        {
+            var patientDto = new PatientDto
+            {
+                Id = patientForm.Id,
+                FullName = patientForm.FullName,
+                DateOfBirth = patientForm.DateOfBirth,
+                Gender = patientForm.Gender,
+                ContactNumber = patientForm.ContactNumber,
+                Address = patientForm.Address,
+                MedicalHistory = patientForm.MedicalHistory,
+                AssignedDoctorId = patientForm.AssignedDoctorId
+            };
+
+            if (patientForm.Id == 0)
+            {
+                await PatientService.AddPatientAsync(patientDto);
+            }
+            else
+            {
+                await PatientService.UpdatePatientAsync(patientDto);
+            }
+
+            CloseModal();
+            await LoadPatients();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error saving patient: {ex.Message}");
+        }
+    }
+
+    private async Task DeletePatient(int patientId)
+    {
+        if (await JSRuntime.InvokeAsync<bool>("confirm", "Are you sure you want to delete this patient?"))
+        {
+            try
+            {
+                await PatientService.DeletePatientAsync(patientId);
+                await LoadPatients();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error deleting patient: {ex.Message}");
+            }
+        }
+    }
+
+    private void ViewPatient(int patientId)
+    {
+        NavigationManager.NavigateTo($"/medical-records?patientId={patientId}");
+    }
+
+    private void CloseModal()
+    {
+        showModal = false;
+        patientForm = new();
+        editingPatient = null;
+    }
+
+    @inject IJSRuntime JSRuntime
+
+    private class PatientFormModel
+    {
+        public int Id { get; set; }
+        [Required(ErrorMessage = "Full name is required")]
+        public string FullName { get; set; }
+        [Required(ErrorMessage = "Date of birth is required")]
+        public DateTime DateOfBirth { get; set; }
+        [Required(ErrorMessage = "Gender is required")]
+        public string Gender { get; set; }
+        [Required(ErrorMessage = "Contact number is required")]
+        public string ContactNumber { get; set; }
+        [Required(ErrorMessage = "Address is required")]
+        public string Address { get; set; }
+        public string MedicalHistory { get; set; }
+        [Required(ErrorMessage = "Please assign a doctor")]
+        public int AssignedDoctorId { get; set; }
+    }
+}
+
+

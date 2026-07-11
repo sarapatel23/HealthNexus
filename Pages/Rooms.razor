@@ -1,0 +1,244 @@
+@page "/rooms"
+@inject IRoomService RoomService
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Rooms - HealthNexus</PageTitle>
+
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col">
+            <h2 class="fw-bold"><i class="bi bi-door-closed"></i> Rooms</h2>
+            <p class="text-muted">Manage hospital rooms and occupancy</p>
+        </div>
+        <div class="col-auto">
+            <button class="btn btn-primary" @onclick="OpenAddModal">
+                <i class="bi bi-plus-circle"></i> Add Room
+            </button>
+        </div>
+    </div>
+
+    <!-- Filter -->
+    <div class="row mb-3">
+        <div class="col-md-4">
+            <select class="form-select" @bind="filterType">
+                <option value="">All Types</option>
+                <option value="ICU">ICU</option>
+                <option value="Private">Private</option>
+                <option value="Semi-Private">Semi-Private</option>
+                <option value="General">General</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- Rooms List -->
+    @if (rooms == null)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    }
+    else if (filteredRooms.Count == 0)
+    {
+        <div class="alert alert-info">No rooms found</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th>Room Number</th>
+                        <th>Type</th>
+                        <th>Capacity</th>
+                        <th>Current Occupancy</th>
+                        <th>Status</th>
+                        <th>Daily Rate</th>
+                        <th>Current Patient</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var room in filteredRooms)
+                    {
+                        <tr>
+                            <td><strong>@room.RoomNumber</strong></td>
+                            <td>@room.RoomType</td>
+                            <td>@room.Capacity</td>
+                            <td>@room.CurrentOccupancy</td>
+                            <td>
+                                @if (room.Status == "Available")
+                                {
+                                    <span class="badge bg-success">Available</span>
+                                }
+                                else if (room.Status == "Occupied")
+                                {
+                                    <span class="badge bg-danger">Occupied</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-warning">Maintenance</span>
+                                }
+                            </td>
+                            <td>$@room.DailyRate.ToString("F2")</td>
+                            <td>@(room.CurrentPatientName ?? "N/A")</td>
+                            <td>
+                                <button class="btn btn-sm btn-warning" @onclick="() => EditRoom(room)">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-sm btn-danger" @onclick="() => DeleteRoom(room.Id)">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<!-- Modal -->
+@if (showModal)
+{
+    <div class="modal show d-block" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@(isEditing ? "Edit Room" : "Add Room")</h5>
+                    <button class="btn-close" @onclick="CloseModal"></button>
+                </div>
+                <div class="modal-body">
+                    <form>
+                        <div class="mb-3">
+                            <label class="form-label">Room Number</label>
+                            <input type="text" class="form-control" @bind="currentRoom.RoomNumber" placeholder="Enter room number">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Room Type</label>
+                            <select class="form-select" @bind="currentRoom.RoomType">
+                                <option value="ICU">ICU</option>
+                                <option value="Private">Private</option>
+                                <option value="Semi-Private">Semi-Private</option>
+                                <option value="General">General Ward</option>
+                            </select>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Capacity</label>
+                                <input type="number" class="form-control" @bind="currentRoom.Capacity">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Current Occupancy</label>
+                                <input type="number" class="form-control" @bind="currentRoom.CurrentOccupancy">
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Status</label>
+                            <select class="form-select" @bind="currentRoom.Status">
+                                <option value="Available">Available</option>
+                                <option value="Occupied">Occupied</option>
+                                <option value="Maintenance">Maintenance</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Daily Rate</label>
+                            <input type="number" class="form-control" @bind="currentRoom.DailyRate" step="0.01">
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" @onclick="CloseModal">Cancel</button>
+                    <button class="btn btn-primary" @onclick="SaveRoom">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<RoomDto> rooms;
+    private List<RoomDto> filteredRooms = new();
+    private RoomDto currentRoom = new();
+    private bool showModal = false;
+    private bool isEditing = false;
+    private string filterType = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadRooms();
+    }
+
+    private async Task LoadRooms()
+    {
+        rooms = await RoomService.GetAllRoomsAsync();
+        FilterRooms();
+    }
+
+    private void FilterRooms()
+    {
+        filteredRooms = string.IsNullOrEmpty(filterType)
+            ? rooms
+            : rooms.Where(r => r.RoomType == filterType).ToList();
+    }
+
+    private void OpenAddModal()
+    {
+        currentRoom = new RoomDto();
+        isEditing = false;
+        showModal = true;
+    }
+
+    private void EditRoom(RoomDto room)
+    {
+        currentRoom = new RoomDto
+        {
+            Id = room.Id,
+            RoomNumber = room.RoomNumber,
+            RoomType = room.RoomType,
+            Capacity = room.Capacity,
+            CurrentOccupancy = room.CurrentOccupancy,
+            Status = room.Status,
+            DailyRate = room.DailyRate,
+            Facilities = room.Facilities
+        };
+        isEditing = true;
+        showModal = true;
+    }
+
+    private async Task SaveRoom()
+    {
+        if (isEditing)
+        {
+            await RoomService.UpdateRoomAsync(currentRoom);
+        }
+        else
+        {
+            await RoomService.AddRoomAsync(currentRoom);
+        }
+        CloseModal();
+        await LoadRooms();
+    }
+
+    private async Task DeleteRoom(int id)
+    {
+        if (await ConfirmDelete())
+        {
+            await RoomService.DeleteRoomAsync(id);
+            await LoadRooms();
+        }
+    }
+
+    private async Task<bool> ConfirmDelete()
+    {
+        return await JSRuntime.InvokeAsync<bool>("confirm", "Are you sure you want to delete this room?");
+    }
+
+    private void CloseModal()
+    {
+        showModal = false;
+        currentRoom = new();
+    }
+}

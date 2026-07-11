@@ -1,0 +1,412 @@
+@page "/dashboard"
+@inject IPatientService PatientService
+@inject IMedicalRecordService MedicalRecordService
+@inject ITreatmentService TreatmentService
+@inject IBillService BillService
+@inject IAppointmentService AppointmentService
+
+<PageTitle>Dashboard - HealthNexus</PageTitle>
+
+<!-- Header -->
+<div class="row mb-4">
+    <div class="col">
+        <h2 class="fw-bold">Dashboard</h2>
+        <p class="text-muted">Welcome back! Here's your system overview.</p>
+    </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="stat-card">
+            <div class="stat-icon patients">
+                <i class="bi bi-people"></i>
+            </div>
+            <div class="stat-content">
+                <h6>Total Patients</h6>
+                <h3>@TotalPatients</h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-3">
+        <div class="stat-card">
+            <div class="stat-icon records">
+                <i class="bi bi-file-earmark-medical"></i>
+            </div>
+            <div class="stat-content">
+                <h6>Medical Records</h6>
+                <h3>@TotalRecords</h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-3">
+        <div class="stat-card">
+            <div class="stat-icon treatments">
+                <i class="bi bi-stethoscope"></i>
+            </div>
+            <div class="stat-content">
+                <h6>Active Treatments</h6>
+                <h3>@ActiveTreatments</h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-3">
+        <div class="stat-card">
+            <div class="stat-icon bills">
+                <i class="bi bi-receipt"></i>
+            </div>
+            <div class="stat-content">
+                <h6>Pending Bills</h6>
+                <h3>@PendingBills</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Second Row of Stats -->
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="stat-card">
+            <div class="stat-icon appointments">
+                <i class="bi bi-calendar-check"></i>
+            </div>
+            <div class="stat-content">
+                <h6>Upcoming Appointments</h6>
+                <h3>@UpcomingAppointments</h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-3">
+        <div class="stat-card">
+            <div class="stat-icon completed">
+                <i class="bi bi-check-circle"></i>
+            </div>
+            <div class="stat-content">
+                <h6>Completed Treatments</h6>
+                <h3>@CompletedTreatments</h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-3">
+        <div class="stat-card">
+            <div class="stat-icon paid">
+                <i class="bi bi-cash-coin"></i>
+            </div>
+            <div class="stat-content">
+                <h6>Paid Bills</h6>
+                <h3>@PaidBills</h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-3">
+        <div class="stat-card">
+            <div class="stat-icon today">
+                <i class="bi bi-calendar-event"></i>
+            </div>
+            <div class="stat-content">
+                <h6>Today's Visits</h6>
+                <h3>@TodayVisits</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Main Content Row -->
+<div class="row">
+    <!-- Recent Patients -->
+    <div class="col-lg-6 mb-4">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white border-bottom">
+                <h6 class="mb-0 fw-bold">
+                    <i class="bi bi-people"></i> Recent Patients
+                </h6>
+            </div>
+            <div class="card-body p-0">
+                @if (RecentPatients == null)
+                {
+                    <div class="text-center p-4">
+                        <div class="spinner-border spinner-border-sm" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+                }
+                else if (RecentPatients.Count == 0)
+                {
+                    <div class="text-center p-4 text-muted">
+                        <p>No patients found</p>
+                    </div>
+                }
+                else
+                {
+                    <ul class="list-group list-group-flush">
+                        @foreach (var patient in RecentPatients.Take(5))
+                        {
+                            <li class="list-group-item patient-item">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="mb-1">@patient.FullName</h6>
+                                        <small class="text-muted">@patient.ContactNumber</small>
+                                    </div>
+                                    <a href="/patient-details/@patient.Id" class="btn btn-sm btn-primary" title="View patient details">
+                                        <i class="bi bi-eye"></i> View
+                                    </a>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="col-lg-6 mb-4">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white border-bottom">
+                <h6 class="mb-0 fw-bold">
+                    <i class="bi bi-lightning"></i> Quick Actions
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row g-2">
+                    <div class="col-6">
+                        <a href="/patients" class="action-btn">
+                            <i class="bi bi-plus-circle"></i>
+                            <span>Patients</span>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="/treatments" class="action-btn">
+                            <i class="bi bi-stethoscope"></i>
+                            <span>Treatments</span>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="/appointments" class="action-btn">
+                            <i class="bi bi-calendar-check"></i>
+                            <span>Appointments</span>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="/bills" class="action-btn">
+                            <i class="bi bi-receipt"></i>
+                            <span>Bills</span>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="/rooms" class="action-btn">
+                            <i class="bi bi-door-closed"></i>
+                            <span>Rooms</span>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="/equipment" class="action-btn">
+                            <i class="bi bi-diagram-3"></i>
+                            <span>Equipment</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .stat-card {
+        background: white;
+        border-radius: 12px;
+        padding: 20px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        transition: all 0.3s ease;
+        border: 1px solid #f0f0f0;
+    }
+
+    .stat-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 16px rgba(0, 0, 0, 0.12);
+    }
+
+    .stat-icon {
+        width: 60px;
+        height: 60px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 28px;
+        color: white;
+    }
+
+    .stat-icon.patients {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+
+    .stat-icon.records {
+        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    }
+
+    .stat-icon.treatments {
+        background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+    }
+
+    .stat-icon.bills {
+        background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+    }
+
+    .stat-icon.appointments {
+        background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+    }
+
+    .stat-icon.completed {
+        background: linear-gradient(135deg, #30cfd0 0%, #330867 100%);
+    }
+
+    .stat-icon.paid {
+        background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+    }
+
+    .stat-icon.today {
+        background: linear-gradient(135deg, #ff9a56 0%, #ff6a88 100%);
+    }
+
+    .stat-content h6 {
+        color: #999;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 5px;
+    }
+
+    .stat-content h3 {
+        font-size: 28px;
+        font-weight: 700;
+        color: #2c3e50;
+        margin: 0;
+    }
+
+    .card {
+        border-radius: 12px;
+        transition: all 0.3s ease;
+    }
+
+    .card-header {
+        background: white !important;
+        padding: 15px 20px;
+        border-radius: 12px 12px 0 0 !important;
+    }
+
+    .card-header h6 {
+        color: #2c3e50;
+        font-size: 14px;
+        letter-spacing: 0.5px;
+    }
+
+    .patient-item {
+        padding: 15px 20px;
+        border-bottom: 1px solid #f0f0f0;
+        transition: all 0.2s ease;
+    }
+
+    .patient-item:hover {
+        background: #f8f9fa;
+    }
+
+    .patient-item:last-child {
+        border-bottom: none;
+    }
+
+    .patient-item h6 {
+        font-size: 14px;
+        font-weight: 600;
+        color: #2c3e50;
+    }
+
+    .patient-item small {
+        font-size: 12px;
+    }
+
+    .action-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        border-radius: 12px;
+        text-decoration: none;
+        color: #2c3e50;
+        transition: all 0.3s ease;
+        gap: 8px;
+        border: 1px solid #e0e0e0;
+    }
+
+    .action-btn:hover {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        text-decoration: none;
+        transform: translateY(-3px);
+    }
+
+    .action-btn i {
+        font-size: 24px;
+    }
+
+    .action-btn span {
+        font-size: 12px;
+        font-weight: 600;
+    }
+</style>
+
+@code {
+    private List<PatientDto> RecentPatients;
+    private int TotalPatients = 0;
+    private int TotalRecords = 0;
+    private int ActiveTreatments = 0;
+    private int PendingBills = 0;
+    private int UpcomingAppointments = 0;
+    private int CompletedTreatments = 0;
+    private int PaidBills = 0;
+    private int TodayVisits = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // Load patients
+            RecentPatients = await PatientService.GetAllPatientsAsync();
+            TotalPatients = RecentPatients?.Count ?? 0;
+
+            // Load and calculate stats
+            var records = await MedicalRecordService.GetAllMedicalRecordsAsync();
+            TotalRecords = records?.Count ?? 0;
+
+            var treatments = await TreatmentService.GetAllTreatmentsAsync();
+            ActiveTreatments = treatments?.Count(t => t.Status == "Ongoing") ?? 0;
+            CompletedTreatments = treatments?.Count(t => t.Status == "Completed") ?? 0;
+
+            var bills = await BillService.GetAllBillsAsync();
+            PendingBills = bills?.Count(b => b.Status == "Pending" || b.Status == "Overdue") ?? 0;
+            PaidBills = bills?.Count(b => b.Status == "Paid") ?? 0;
+
+            var appointments = await AppointmentService.GetUpcomingAppointmentsAsync();
+            UpcomingAppointments = appointments?.Count ?? 0;
+
+            var today = DateTime.UtcNow.Date;
+            TodayVisits = records?.Count(r => r.CreatedAt.Date == today) ?? 0;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error: {ex.Message}");
+        }
+    }
+}

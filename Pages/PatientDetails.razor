@@ -1,0 +1,596 @@
+@page "/patient-details/{patientId:int}"
+@inject IPatientService PatientService
+@inject IMedicalRecordService MedicalRecordService
+@inject ITreatmentService TreatmentService
+@inject IBillService BillService
+@inject IAppointmentService AppointmentService
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Patient Details - HealthNexus</PageTitle>
+
+<!-- Back Button & Header -->
+<div class="row mb-4">
+    <div class="col">
+        <button class="btn btn-outline-secondary btn-sm mb-3" @onclick="GoBack">
+            <i class="bi bi-arrow-left"></i> Back to Patients
+        </button>
+        <h2 class="fw-bold">@(Patient?.FullName ?? "Loading...")</h2>
+        <p class="text-muted">Complete patient profile and medical history</p>
+    </div>
+</div>
+
+@if (Loading)
+{
+    <div class="text-center p-5">
+        <div class="spinner-border" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    </div>
+}
+else if (Patient == null)
+{
+    <div class="alert alert-danger">Patient not found.</div>
+}
+else
+{
+    <!-- Personal Information Card -->
+    <div class="row mb-4">
+        <div class="col-lg-8">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white border-bottom">
+                    <h6 class="mb-0 fw-bold">
+                        <i class="bi bi-person"></i> Personal Information
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <div class="info-item">
+                                <label class="info-label">Full Name</label>
+                                <p class="info-value">@Patient.FullName</p>
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <div class="info-item">
+                                <label class="info-label">Patient ID</label>
+                                <p class="info-value">@Patient.Id</p>
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <div class="info-item">
+                                <label class="info-label">Date of Birth</label>
+                                <p class="info-value">@Patient.DateOfBirth.ToString("MMM dd, yyyy") (Age: @CalculateAge(Patient.DateOfBirth))</p>
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <div class="info-item">
+                                <label class="info-label">Gender</label>
+                                <p class="info-value">@Patient.Gender</p>
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <div class="info-item">
+                                <label class="info-label">Contact Number</label>
+                                <p class="info-value">@Patient.ContactNumber</p>
+                            </div>
+                        </div>
+                        <div class="col-12 mb-3">
+                            <div class="info-item">
+                                <label class="info-label">Address</label>
+                                <p class="info-value">@Patient.Address</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Stats Card -->
+        <div class="col-lg-4">
+            <div class="card shadow-sm border-0 mb-3">
+                <div class="card-body">
+                    <div class="stat-box mb-3">
+                        <div class="stat-number">@ActiveTreatments</div>
+                        <div class="stat-label">Active Treatments</div>
+                    </div>
+                    <div class="stat-box mb-3">
+                        <div class="stat-number">@MedicalRecordsCount</div>
+                        <div class="stat-label">Medical Records</div>
+                    </div>
+                    <div class="stat-box mb-3">
+                        <div class="stat-number">@UpcomingAppointmentsCount</div>
+                        <div class="stat-label">Upcoming Appointments</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-number">@PendingBillsCount</div>
+                        <div class="stat-label">Pending Bills</div>
+                    </div>
+                </div>
+            </div>
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white border-bottom">
+                    <h6 class="mb-0 fw-bold">Assigned Doctor</h6>
+                </div>
+                <div class="card-body">
+                    <div class="doctor-info">
+                        <h6 class="fw-bold">@Patient.AssignedDoctorName</h6>
+                        <p class="text-muted small mb-3">Primary Physician</p>
+                        <small class="text-muted">Specialization: General Medicine</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Medical History Section -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white border-bottom">
+                    <h6 class="mb-0 fw-bold">
+                        <i class="bi bi-file-earmark-medical"></i> Medical History
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <p class="mb-0">@Patient.MedicalHistory</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabs for Medical Records, Treatments, Prescriptions, Bills -->
+    <ul class="nav nav-tabs mb-4" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(activeTab == "records" ? "active" : "")" @onclick="@(() => activeTab = "records")" type="button">
+                <i class="bi bi-file-earmark-text"></i> Medical Records (@MedicalRecordsCount)
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(activeTab == "treatments" ? "active" : "")" @onclick="@(() => activeTab = "treatments")" type="button">
+                <i class="bi bi-stethoscope"></i> Treatments (@ActiveTreatments)
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(activeTab == "prescriptions" ? "active" : "")" @onclick="@(() => activeTab = "prescriptions")" type="button">
+                <i class="bi bi-prescription2"></i> Prescriptions
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(activeTab == "bills" ? "active" : "")" @onclick="@(() => activeTab = "bills")" type="button">
+                <i class="bi bi-receipt"></i> Bills (@PendingBillsCount)
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(activeTab == "appointments" ? "active" : "")" @onclick="@(() => activeTab = "appointments")" type="button">
+                <i class="bi bi-calendar-check"></i> Appointments
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- Medical Records Tab -->
+        @if (activeTab == "records")
+        {
+            <div class="card shadow-sm border-0">
+                @if (MedicalRecords?.Count == 0)
+                {
+                    <div class="text-center p-5 text-muted">
+                        <p>No medical records found</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Type</th>
+                                    <th>Description</th>
+                                    <th>Doctor</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var record in MedicalRecords)
+                                {
+                                    <tr>
+                                        <td><small>@record.CreatedAt.ToString("MMM dd, yyyy")</small></td>
+                                        <td>@record.Diagnosis</td>
+                                        <td>@record.Treatment</td>
+                                        <td>@record.DoctorName</td>
+                                        <td><span class="badge bg-success">Recorded</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        }
+
+        <!-- Treatments Tab -->
+        @if (activeTab == "treatments")
+        {
+            <div class="card shadow-sm border-0">
+                @if (Treatments?.Count == 0)
+                {
+                    <div class="text-center p-5 text-muted">
+                        <p>No treatments found</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Treatment</th>
+                                    <th>Start Date</th>
+                                    <th>Status</th>
+                                    <th>End Date</th>
+                                    <th>Doctor</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var treatment in Treatments)
+                                {
+                                    <tr>
+                                        <td class="fw-bold">@treatment.TreatmentName</td>
+                                        <td>@treatment.StartDate.ToString("MMM dd, yyyy")</td>
+                                        <td>
+                                            @if (treatment.Status == "Ongoing")
+                                            {
+                                                <span class="badge bg-warning text-dark">Ongoing</span>
+                                            }
+                                            else if (treatment.Status == "Completed")
+                                            {
+                                                <span class="badge bg-success">Completed</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-secondary">@treatment.Status</span>
+                                            }
+                                        </td>
+                                        <td>@(treatment.EndDate?.ToString("MMM dd, yyyy") ?? "Ongoing")</td>
+                                        <td>@treatment.DoctorName</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        }
+
+        <!-- Prescriptions Tab -->
+        @if (activeTab == "prescriptions")
+        {
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <p class="text-muted">Prescription details for this patient</p>
+                    @if (Treatments?.Count > 0)
+                    {
+                        <div class="row">
+                            @foreach (var treatment in Treatments.Take(3))
+                            {
+                                <div class="col-md-6 mb-3">
+                                    <div class="prescription-card">
+                                        <div class="prescription-header">
+                                            <h6 class="fw-bold">@treatment.TreatmentName</h6>
+                                            <span class="badge bg-light text-dark">@treatment.Status</span>
+                                        </div>
+                                        <div class="prescription-body">
+                                            <p class="small text-muted mb-2">Prescribed on: @treatment.StartDate.ToString("MMM dd, yyyy")</p>
+                                            <p class="small mb-2"><strong>End Date:</strong> @(treatment.EndDate?.ToString("MMM dd, yyyy") ?? "Ongoing")</p>
+                                            <p class="small"><strong>Doctor:</strong> @treatment.DoctorName</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-center p-4 text-muted">
+                            <p>No prescriptions found</p>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
+        <!-- Bills Tab -->
+        @if (activeTab == "bills")
+        {
+            <div class="card shadow-sm border-0">
+                @if (Bills?.Count == 0)
+                {
+                    <div class="text-center p-5 text-muted">
+                        <p>No bills found</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Bill ID</th>
+                                    <th>Date</th>
+                                    <th>Amount</th>
+                                    <th>Status</th>
+                                    <th>Due Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var bill in Bills)
+                                {
+                                    <tr>
+                                        <td>#@bill.Id</td>
+                                        <td>@bill.CreatedAt.ToString("MMM dd, yyyy")</td>
+                                        <td class="fw-bold">$@bill.TotalAmount.ToString("F2")</td>
+                                        <td>
+                                            @if (bill.Status == "Paid")
+                                            {
+                                                <span class="badge bg-success">Paid</span>
+                                            }
+                                            else if (bill.Status == "Pending")
+                                            {
+                                                <span class="badge bg-warning text-dark">Pending</span>
+                                            }
+                                            else if (bill.Status == "Overdue")
+                                            {
+                                                <span class="badge bg-danger">Overdue</span>
+                                            }
+                                        </td>
+                                        <td>@bill.DueDate.ToString("MMM dd, yyyy")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        }
+
+        <!-- Appointments Tab -->
+        @if (activeTab == "appointments")
+        {
+            <div class="card shadow-sm border-0">
+                @if (Appointments?.Count == 0)
+                {
+                    <div class="text-center p-5 text-muted">
+                        <p>No appointments found</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Date & Time</th>
+                                    <th>Doctor</th>
+                                    <th>Type</th>
+                                    <th>Status</th>
+                                    <th>Notes</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var appointment in Appointments)
+                                {
+                                    <tr>
+                                        <td>@appointment.AppointmentDate.ToString("MMM dd, yyyy hh:mm tt")</td>
+                                        <td>@appointment.DoctorName</td>
+                                        <td>Consultation</td>
+                                        <td>
+                                            @if (appointment.AppointmentDate > DateTime.Now)
+                                            {
+                                                <span class="badge bg-info">Scheduled</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-success">Completed</span>
+                                            }
+                                        </td>
+                                        <td>@appointment.Notes</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+}
+
+<style>
+    .info-item {
+        margin-bottom: 10px;
+    }
+
+    .info-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #999;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        display: block;
+        margin-bottom: 5px;
+    }
+
+    .info-value {
+        font-size: 14px;
+        color: #2c3e50;
+        margin: 0;
+    }
+
+    .stat-box {
+        text-align: center;
+        padding: 15px;
+        background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        border-radius: 10px;
+    }
+
+    .stat-number {
+        font-size: 28px;
+        font-weight: 700;
+        color: #667eea;
+    }
+
+    .stat-label {
+        font-size: 12px;
+        color: #999;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .doctor-info {
+        padding: 10px 0;
+    }
+
+    .doctor-info h6 {
+        color: #2c3e50;
+        margin-bottom: 5px;
+    }
+
+    .prescription-card {
+        background: #f8f9fa;
+        border: 1px solid #e0e0e0;
+        border-radius: 10px;
+        padding: 15px;
+        transition: all 0.3s ease;
+    }
+
+    .prescription-card:hover {
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        transform: translateY(-2px);
+    }
+
+    .prescription-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 15px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #e0e0e0;
+    }
+
+    .prescription-body {
+        color: #666;
+    }
+
+    .nav-tabs {
+        border-bottom: 2px solid #f0f0f0;
+    }
+
+    .nav-tabs .nav-link {
+        color: #666;
+        border: none;
+        border-bottom: 3px solid transparent;
+        padding: 12px 20px;
+        margin-bottom: -2px;
+        transition: all 0.3s ease;
+    }
+
+    .nav-tabs .nav-link:hover {
+        color: #667eea;
+    }
+
+    .nav-tabs .nav-link.active {
+        color: #667eea;
+        background: transparent;
+        border-bottom-color: #667eea;
+    }
+
+    .table th {
+        background: #f8f9fa;
+        border: none;
+        padding: 15px;
+        font-weight: 600;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #666;
+    }
+
+    .table td {
+        padding: 15px;
+        border-bottom: 1px solid #f0f0f0;
+    }
+
+    .table tbody tr:hover {
+        background: #f8f9fa;
+    }
+
+    .card {
+        border-radius: 12px;
+        transition: all 0.3s ease;
+    }
+
+    .card-header {
+        background: white !important;
+        padding: 15px 20px;
+        border-radius: 12px 12px 0 0 !important;
+    }
+
+    .card-header h6 {
+        color: #2c3e50;
+        font-size: 14px;
+        letter-spacing: 0.5px;
+    }
+</style>
+
+@code {
+    [Parameter]
+    public int PatientId { get; set; }
+
+    private PatientDto Patient;
+    private List<MedicalRecordDto> MedicalRecords;
+    private List<TreatmentDto> Treatments;
+    private List<BillDto> Bills;
+    private List<AppointmentDto> Appointments;
+    private string activeTab = "records";
+    private bool Loading = true;
+
+    private int MedicalRecordsCount => MedicalRecords?.Count ?? 0;
+    private int ActiveTreatments => Treatments?.Count(t => t.Status == "Ongoing") ?? 0;
+    private int UpcomingAppointmentsCount => Appointments?.Count(a => a.AppointmentDate > DateTime.Now) ?? 0;
+    private int PendingBillsCount => Bills?.Count(b => b.Status == "Pending" || b.Status == "Overdue") ?? 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            Patient = await PatientService.GetPatientByIdAsync(PatientId);
+            MedicalRecords = await MedicalRecordService.GetRecordsByPatientAsync(PatientId);
+            Treatments = await TreatmentService.GetTreatmentsByPatientAsync(PatientId);
+            Bills = await BillService.GetBillsByPatientAsync(PatientId);
+            Appointments = await AppointmentService.GetAppointmentsByPatientAsync(PatientId);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error: {ex.Message}");
+        }
+        finally
+        {
+            Loading = false;
+        }
+    }
+
+    private int CalculateAge(DateTime dateOfBirth)
+    {
+        int age = DateTime.Now.Year - dateOfBirth.Year;
+        if (dateOfBirth.Date > DateTime.Now.AddYears(-age)) age--;
+        return age;
+    }
+
+    private void GoBack()
+    {
+        NavigationManager.NavigateTo("/patients");
+    }
+}

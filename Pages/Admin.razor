@@ -1,0 +1,464 @@
+@page "/admin"
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Admin Panel - HealthNexus</PageTitle>
+
+<!-- Header -->
+<div class="row mb-4">
+    <div class="col">
+        <h2 class="fw-bold">Admin Panel</h2>
+        <p class="text-muted">System management and user administration</p>
+    </div>
+</div>
+
+<!-- Admin Tabs -->
+<ul class="nav nav-tabs mb-4" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link @(activeTab == "users" ? "active" : "")" @onclick="@(() => activeTab = "users")" type="button">
+            <i class="bi bi-people"></i> User Management
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link @(activeTab == "roles" ? "active" : "")" @onclick="@(() => activeTab = "roles")" type="button">
+            <i class="bi bi-shield"></i> Roles & Permissions
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link @(activeTab == "settings" ? "active" : "")" @onclick="@(() => activeTab = "settings")" type="button">
+            <i class="bi bi-gear"></i> Settings
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link @(activeTab == "logs" ? "active" : "")" @onclick="@(() => activeTab = "logs")" type="button">
+            <i class="bi bi-file-text"></i> Activity Logs
+        </button>
+    </li>
+</ul>
+
+<!-- Tab Content -->
+<div class="tab-content">
+    <!-- Users Tab -->
+    @if (activeTab == "users")
+    {
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold">
+                    <i class="bi bi-people"></i> System Users
+                </h6>
+                <button class="btn btn-sm btn-primary" @onclick="OpenAddUserModal">
+                    <i class="bi bi-plus-circle"></i> Add User
+                </button>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Status</th>
+                            <th>Created</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="fw-bold">Admin User</td>
+                            <td>admin@healthnexus.com</td>
+                            <td><span class="badge bg-primary">Admin</span></td>
+                            <td><span class="badge bg-success">Active</span></td>
+                            <td><small class="text-muted">2026-01-15</small></td>
+                            <td>
+                               <button class="btn btn-sm btn-outline-primary me-2" title="Edit" @onclick="@(() => OpenEditUserModal(65, "Admin User", "admin@healthnexus.com"))">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                               <button class="btn btn-sm btn-outline-danger" title="Delete" @onclick="@(() => ConfirmDeleteUser("Admin User"))">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">Dr. John Smith</td>
+                            <td>doctor@healthnexus.com</td>
+                            <td><span class="badge bg-info">Doctor</span></td>
+                            <td><span class="badge bg-success">Active</span></td>
+                            <td><small class="text-muted">2026-01-15</small></td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-primary me-2" title="Edit" @onclick="@(() => OpenEditUserModal(66, "Dr. John Smith", "doctor@healthnexus.com"))">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger" title="Delete" @onclick="@(() => ConfirmDeleteUser("Dr. John Smith"))">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">Dr. Manjeet Singh</td>
+                            <td>manjeet@healthnexus.com</td>
+                            <td><span class="badge bg-info">Doctor</span></td>
+                            <td><span class="badge bg-success">Active</span></td>
+                            <td><small class="text-muted">2026-01-19</small></td>
+                            <td>
+                               <button class="btn btn-sm btn-outline-primary me-2" title="Edit" @onclick="@(() => OpenEditUserModal(67, "Dr. Manjeet Singh", "manjeet@healthnexus.com"))">
+                                   <i class="bi bi-pencil"></i>
+                                </button>
+                               <button class="btn btn-sm btn-outline-danger" title="Delete" @onclick="@(() => ConfirmDeleteUser("Dr. Manjeet Singh"))">
+                                   <i class="bi bi-trash"></i>
+                               </button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">Dr. Sara Patel</td>
+                            <td>sara@healthnexus.com</td>
+                            <td><span class="badge bg-info">Doctor</span></td>
+                            <td><span class="badge bg-success">Active</span></td>
+                            <td><small class="text-muted">2026-01-19</small></td>
+                            <td>
+                               <button class="btn btn-sm btn-outline-primary me-2" title="Edit" @onclick="@(() => OpenEditUserModal(68, "Dr. Sara Patel", "sara@healthnexus.com"))">
+                                   <i class="bi bi-pencil"></i>
+                               </button>
+                               <button class="btn btn-sm btn-outline-danger" title="Delete" @onclick="@(() => ConfirmDeleteUser("Dr. Sara Patel"))">
+                                   <i class="bi bi-trash"></i>
+                               </button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">Nurse Sarah Johnson</td>
+                            <td>nurse@healthnexus.com</td>
+                            <td><span class="badge bg-warning text-dark">Nurse</span></td>
+                            <td><span class="badge bg-success">Active</span></td>
+                            <td><small class="text-muted">2026-01-15</small></td>
+                            <td>
+                               <button class="btn btn-sm btn-outline-primary me-2" title="Edit" @onclick="@(() => OpenEditUserModal(69, "Nurse Sarah Johnson", "nurse@healthnexus.com"))">
+                                   <i class="bi bi-pencil"></i>
+                               </button>
+                               <button class="btn btn-sm btn-outline-danger" title="Delete" @onclick="@(() => ConfirmDeleteUser("Nurse Sarah Johnson"))">
+                                   <i class="bi bi-trash"></i>
+                               </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    <!-- Roles Tab -->
+    @if (activeTab == "roles")
+    {
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <div class="card shadow-sm border-0">
+                    <div class="card-body">
+                        <h6 class="card-title fw-bold mb-3">
+                            <i class="bi bi-shield-check"></i> Admin
+                        </h6>
+                        <p class="card-text small text-muted mb-3">Full system access and administrative privileges</p>
+                        <div class="badge-group">
+                            <span class="badge bg-primary">User Management</span>
+                            <span class="badge bg-primary">System Settings</span>
+                            <span class="badge bg-primary">View Reports</span>
+                            <span class="badge bg-primary">Activity Logs</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card shadow-sm border-0">
+                    <div class="card-body">
+                        <h6 class="card-title fw-bold mb-3">
+                            <i class="bi bi-person-badge"></i> Doctor
+                        </h6>
+                        <p class="card-text small text-muted mb-3">Patient management and medical records access</p>
+                        <div class="badge-group">
+                            <span class="badge bg-info">Manage Patients</span>
+                            <span class="badge bg-info">Medical Records</span>
+                            <span class="badge bg-info">Prescriptions</span>
+                            <span class="badge bg-info">View Records</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card shadow-sm border-0">
+                    <div class="card-body">
+                        <h6 class="card-title fw-bold mb-3">
+                            <i class="bi bi-hospital"></i> Nurse
+                        </h6>
+                        <p class="card-text small text-muted mb-3">Limited access for patient support</p>
+                        <div class="badge-group">
+                            <span class="badge bg-warning text-dark">View Patients</span>
+                            <span class="badge bg-warning text-dark">Create Records</span>
+                            <span class="badge bg-warning text-dark">Support Tasks</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Settings Tab -->
+    @if (activeTab == "settings")
+    {
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                <h6 class="fw-bold mb-4">System Settings</h6>
+                
+                <div class="mb-4">
+                    <label class="form-label fw-bold">System Name</label>
+                    <input type="text" class="form-control" value="HealthNexus" />
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-bold">Organization Name</label>
+                    <input type="text" class="form-control" value="Healthcare Management Inc." />
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-bold">Session Timeout (minutes)</label>
+                    <input type="number" class="form-control" value="30" />
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-bold">Max Login Attempts</label>
+                    <input type="number" class="form-control" value="5" />
+                </div>
+
+                <hr class="my-4" />
+
+                <h6 class="fw-bold mb-3">Security Settings</h6>
+
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="enableNotifications" checked />
+                    <label class="form-check-label" for="enableNotifications">
+                        Enable Email Notifications
+                    </label>
+                </div>
+
+                <div class="form-check mb-4">
+                    <input class="form-check-input" type="checkbox" id="requireMfa" />
+                    <label class="form-check-label" for="requireMfa">
+                        Require Two-Factor Authentication
+                    </label>
+                </div>
+
+                <button class="btn btn-primary">
+                    <i class="bi bi-check-circle"></i> Save Settings
+                </button>
+            </div>
+        </div>
+    }
+
+    <!-- Activity Logs Tab -->
+    @if (activeTab == "logs")
+    {
+        <div class="card shadow-sm border-0">
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>User</th>
+                            <th>Action</th>
+                            <th>Details</th>
+                            <th>IP Address</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><small>2026-05-19 20:30:25</small></td>
+                            <td>admin@healthnexus.com</td>
+                            <td><span class="badge bg-info">LOGIN</span></td>
+                            <td>Successfully logged in</td>
+                            <td><small class="text-muted">192.168.1.1</small></td>
+                        </tr>
+                        <tr>
+                            <td><small>2026-05-19 20:25:10</small></td>
+                            <td>doctor@healthnexus.com</td>
+                            <td><span class="badge bg-success">CREATED</span></td>
+                            <td>Created medical record for patient #1</td>
+                            <td><small class="text-muted">192.168.1.45</small></td>
+                        </tr>
+                        <tr>
+                            <td><small>2026-05-19 20:20:00</small></td>
+                            <td>nurse@healthnexus.com</td>
+                            <td><span class="badge bg-warning">UPDATED</span></td>
+                            <td>Updated patient information</td>
+                            <td><small class="text-muted">192.168.1.67</small></td>
+                        </tr>
+                        <tr>
+                            <td><small>2026-05-19 20:15:45</small></td>
+                            <td>manjeet@healthnexus.com</td>
+                            <td><span class="badge bg-success">CREATED</span></td>
+                            <td>Created patient record</td>
+                            <td><small class="text-muted">192.168.1.89</small></td>
+                        </tr>
+                        <tr>
+                            <td><small>2026-05-19 20:10:30</small></td>
+                            <td>sara@healthnexus.com</td>
+                            <td><span class="badge bg-success">UPDATED</span></td>
+                            <td>Updated medical record #5</td>
+                            <td><small class="text-muted">192.168.1.102</small></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Add User Modal -->
+<div class="modal @(showUserModal ? "show d-block" : "")" style="background: @(showUserModal ? "rgba(0,0,0,0.5)" : "transparent");">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add New User</h5>
+                <button type="button" class="btn-close" @onclick="CloseUserModal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Full Name</label>
+                    <input type="text" class="form-control" placeholder="Enter full name" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Email</label>
+                    <input type="email" class="form-control" placeholder="Enter email address" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Role</label>
+                    <select class="form-select">
+                        <option value="">Select Role</option>
+                        <option value="1">Admin</option>
+                        <option value="2">Doctor</option>
+                        <option value="3">Nurse</option>
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Password</label>
+                    <input type="password" class="form-control" placeholder="Enter password" />
+                </div>
+
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="activeUser" checked />
+                    <label class="form-check-label" for="activeUser">
+                        Active
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" @onclick="CloseUserModal">Cancel</button>
+                <button type="button" class="btn btn-primary">Add User</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .nav-tabs {
+        border-bottom: 2px solid #f0f0f0;
+    }
+
+    .nav-tabs .nav-link {
+        color: #666;
+        border: none;
+        border-bottom: 3px solid transparent;
+        padding: 12px 20px;
+        margin-bottom: -2px;
+        transition: all 0.3s ease;
+    }
+
+    .nav-tabs .nav-link:hover {
+        color: #667eea;
+    }
+
+    .nav-tabs .nav-link.active {
+        color: #667eea;
+        background: transparent;
+        border-bottom-color: #667eea;
+    }
+
+    .badge-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .table th {
+        background: #f8f9fa;
+        border: none;
+        padding: 15px;
+        font-weight: 600;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #666;
+    }
+
+    .table td {
+        padding: 15px;
+        border-bottom: 1px solid #f0f0f0;
+    }
+
+    .table tbody tr:hover {
+        background: #f8f9fa;
+    }
+
+    .modal.show {
+        display: block !important;
+    }
+
+    .card {
+        transition: all 0.3s ease;
+    }
+
+    .card:hover {
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1) !important;
+    }
+</style>
+
+@code {
+    private string activeTab = "users";
+    private bool showUserModal = false;
+    private int editingUserId = 0;
+    private string editingUserName = "";
+    private string editingUserEmail = "";
+
+    private void OpenAddUserModal()
+    {
+        editingUserId = 0;
+        editingUserName = "";
+        editingUserEmail = "";
+        showUserModal = true;
+    }
+
+    private void OpenEditUserModal(int userId, string userName, string userEmail)
+    {
+        editingUserId = userId;
+        editingUserName = userName;
+        editingUserEmail = userEmail;
+        showUserModal = true;
+    }
+
+    private async Task ConfirmDeleteUser(string userName)
+    {
+        bool confirmed = await JSRuntime.InvokeAsync<bool>("confirm", $"Are you sure you want to delete {userName}?");
+        if (confirmed)
+        {
+            // Handle delete logic here
+            Console.WriteLine($"User {userName} deleted");
+        }
+    }
+
+    private void CloseUserModal()
+    {
+        showUserModal = false;
+        editingUserId = 0;
+        editingUserName = "";
+        editingUserEmail = "";
+    }
+
+    @inject IJSRuntime JSRuntime
+}

@@ -1,6 +1,6 @@
 ﻿<div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
-        <a class="navbar-brand" href="">HealthNexus</a>
+        <a class="navbar-brand" href=""><i class="bi bi-hospital"></i> HealthNexus</a>
         <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
             <span class="navbar-toggler-icon"></span>
         </button>
@@ -9,23 +9,136 @@
 
 <div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
     <nav class="flex-column">
+        <!-- Dashboard -->
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="oi oi-home" aria-hidden="true"></span> Home
+            <NavLink class="nav-link" href="dashboard" Match="NavLinkMatch.All">
+                <i class="bi bi-speedometer2"></i> Dashboard
+            </NavLink>
+        </div>
+
+        <hr class="nav-divider">
+
+        <!-- Patient Management Section -->
+        <div class="nav-header px-3 py-2">
+            <small class="text-muted text-uppercase">Patient Management</small>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="patients">
+                <i class="bi bi-people"></i> Patients
             </NavLink>
         </div>
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="counter">
-                <span class="oi oi-plus" aria-hidden="true"></span> Counter
+            <NavLink class="nav-link" href="medical-records">
+                <i class="bi bi-file-earmark-medical"></i> Medical Records
             </NavLink>
         </div>
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="fetchdata">
-                <span class="oi oi-list-rich" aria-hidden="true"></span> Fetch data
+            <NavLink class="nav-link" href="appointments">
+                <i class="bi bi-calendar-check"></i> Appointments
+            </NavLink>
+        </div>
+
+        <hr class="nav-divider">
+
+        <!-- Medical Services Section -->
+        <div class="nav-header px-3 py-2">
+            <small class="text-muted text-uppercase">Medical Services</small>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="treatments">
+                <i class="bi bi-stethoscope"></i> Treatments
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="reports">
+                <i class="bi bi-file-text"></i> Reports
+            </NavLink>
+        </div>
+
+        <hr class="nav-divider">
+
+        <!-- Facility Management Section -->
+        <div class="nav-header px-3 py-2">
+            <small class="text-muted text-uppercase">Facility Management</small>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="rooms">
+                <i class="bi bi-door-closed"></i> Rooms
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="equipment">
+                <i class="bi bi-diagram-3"></i> Equipment
+            </NavLink>
+        </div>
+
+        <hr class="nav-divider">
+
+        <!-- Finance Section -->
+        <div class="nav-header px-3 py-2">
+            <small class="text-muted text-uppercase">Finance</small>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="bills">
+                <i class="bi bi-receipt"></i> Bills
+            </NavLink>
+        </div>
+
+        <hr class="nav-divider">
+
+        <!-- Administration Section -->
+        <div class="nav-header px-3 py-2">
+            <small class="text-muted text-uppercase">Administration</small>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="admin">
+                <i class="bi bi-gear"></i> Admin
             </NavLink>
         </div>
     </nav>
 </div>
+
+<style>
+    .nav-header {
+        font-weight: 600;
+        letter-spacing: 0.5px;
+        margin-top: 0.5rem;
+        margin-bottom: 0.25rem;
+    }
+
+    .nav-divider {
+        margin: 0.5rem 0;
+        border: 0;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .nav-link {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.5rem 1rem !important;
+        border-radius: 6px;
+        transition: all 0.2s ease;
+    }
+
+    .nav-link:hover {
+        background-color: rgba(255, 255, 255, 0.1);
+        transform: translateX(5px);
+    }
+
+    .nav-link.active {
+        background-color: rgba(255, 255, 255, 0.2);
+        font-weight: 600;
+    }
+
+    .navbar-brand {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+    }
+</style>
 
 @code {
     private bool collapseNavMenu = true;
