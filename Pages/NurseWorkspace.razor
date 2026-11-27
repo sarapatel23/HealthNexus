@@ -1,0 +1,27 @@
+@page "/nurse"
+@attribute [Authorize(Roles = "Nurse")]
+
+<PageTitle>Nurse Workspace - HealthNexus</PageTitle>
+
+<div class="row mb-4">
+    <div class="col">
+        <h1 class="h2 fw-bold">Nurse Workspace</h1>
+        <p class="text-muted mb-0">Your staff landing page.</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <section class="card">
+            <div class="card-header bg-white">
+                <h2 class="h6 fw-bold mb-0">Workspace access</h2>
+            </div>
+            <div class="card-body">
+                <p class="mb-0">
+                    Patient information is not available in this workspace because nurse-to-patient
+                    assignments are not configured.
+                </p>
+            </div>
+        </section>
+    </div>
+</div>

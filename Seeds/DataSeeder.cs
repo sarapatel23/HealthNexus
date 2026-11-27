@@ -1,13 +1,21 @@
-using HealthNexus.Data;
+using HealthNexus.ApplicationLayer.Auth.Abstractions;
+using HealthNexus.Infrastructure.Data;
 using HealthNexus.Models;
-using HealthNexus.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace HealthNexus.Seeds
 {
     public class DataSeeder
     {
-        public static async Task SeedAsync(HealthNexusDbContext context, IAuthService authService)
+        public const string DevelopmentAdminPassword = "HN-Admin-2026-V7!Sunrise";
+        public const string DevelopmentDoctorPassword = "HN-Doctor-2026-K4!Steth";
+        public const string DevelopmentNursePassword = "HN-Nurse-2026-P9!Care";
+
+        public static async Task SeedAsync(
+            HealthNexusDbContext context,
+            IPasswordHashService passwordHashService,
+            ILogger<DataSeeder> logger,
+            bool isDevelopment)
         {
             try
             {
@@ -24,29 +32,37 @@ namespace HealthNexus.Seeds
                 }
 
                 // Seed Users (5 Doctors + 5 Nurses + 1 Admin)
-                if (!await context.Users.AnyAsync())
+                if (isDevelopment && !await context.Users.AnyAsync())
                 {
                     var users = new List<User>
                     {
-                        new User { FullName = "Admin User", Email = "admin@healthnexus.com", PasswordHash = authService.HashPassword("admin123"), RoleId = 1, IsActive = true, CreatedAt = DateTime.UtcNow },
+                        new User { FullName = "Admin User", Email = "admin@healthnexus.com", PasswordHash = passwordHashService.HashPassword(DevelopmentAdminPassword), RoleId = 1, IsActive = true, CreatedAt = DateTime.UtcNow },
                         
                         // 5 Doctors
-                        new User { FullName = "Dr. John Smith", Email = "john.smith@healthnexus.com", PasswordHash = authService.HashPassword("doctor123"), RoleId = 2, IsActive = true, CreatedAt = DateTime.UtcNow },
-                        new User { FullName = "Dr. Manjeet Singh", Email = "manjeet.singh@healthnexus.com", PasswordHash = authService.HashPassword("doctor123"), RoleId = 2, IsActive = true, CreatedAt = DateTime.UtcNow },
-                        new User { FullName = "Dr. Sara Patel", Email = "sara.patel@healthnexus.com", PasswordHash = authService.HashPassword("doctor123"), RoleId = 2, IsActive = true, CreatedAt = DateTime.UtcNow },
-                        new User { FullName = "Dr. Michael Johnson", Email = "michael.johnson@healthnexus.com", PasswordHash = authService.HashPassword("doctor123"), RoleId = 2, IsActive = true, CreatedAt = DateTime.UtcNow },
-                        new User { FullName = "Dr. Emily Davis", Email = "emily.davis@healthnexus.com", PasswordHash = authService.HashPassword("doctor123"), RoleId = 2, IsActive = true, CreatedAt = DateTime.UtcNow },
+                        new User { FullName = "Dr. John Smith", Email = "john.smith@healthnexus.com", PasswordHash = passwordHashService.HashPassword(DevelopmentDoctorPassword), RoleId = 2, IsActive = true, CreatedAt = DateTime.UtcNow },
+                        new User { FullName = "Dr. Manjeet Singh", Email = "manjeet.singh@healthnexus.com", PasswordHash = passwordHashService.HashPassword(DevelopmentDoctorPassword), RoleId = 2, IsActive = true, CreatedAt = DateTime.UtcNow },
+                        new User { FullName = "Dr. Sara Patel", Email = "sara.patel@healthnexus.com", PasswordHash = passwordHashService.HashPassword(DevelopmentDoctorPassword), RoleId = 2, IsActive = true, CreatedAt = DateTime.UtcNow },
+                        new User { FullName = "Dr. Michael Johnson", Email = "michael.johnson@healthnexus.com", PasswordHash = passwordHashService.HashPassword(DevelopmentDoctorPassword), RoleId = 2, IsActive = true, CreatedAt = DateTime.UtcNow },
+                        new User { FullName = "Dr. Emily Davis", Email = "emily.davis@healthnexus.com", PasswordHash = passwordHashService.HashPassword(DevelopmentDoctorPassword), RoleId = 2, IsActive = true, CreatedAt = DateTime.UtcNow },
                         
                         // 5 Nurses
-                        new User { FullName = "Nurse Sarah Johnson", Email = "sarah.johnson@healthnexus.com", PasswordHash = authService.HashPassword("nurse123"), RoleId = 3, IsActive = true, CreatedAt = DateTime.UtcNow },
-                        new User { FullName = "Nurse Maria Garcia", Email = "maria.garcia@healthnexus.com", PasswordHash = authService.HashPassword("nurse123"), RoleId = 3, IsActive = true, CreatedAt = DateTime.UtcNow },
-                        new User { FullName = "Nurse James Wilson", Email = "james.wilson@healthnexus.com", PasswordHash = authService.HashPassword("nurse123"), RoleId = 3, IsActive = true, CreatedAt = DateTime.UtcNow },
-                        new User { FullName = "Nurse Anna Brown", Email = "anna.brown@healthnexus.com", PasswordHash = authService.HashPassword("nurse123"), RoleId = 3, IsActive = true, CreatedAt = DateTime.UtcNow },
-                        new User { FullName = "Nurse Robert Taylor", Email = "robert.taylor@healthnexus.com", PasswordHash = authService.HashPassword("nurse123"), RoleId = 3, IsActive = true, CreatedAt = DateTime.UtcNow }
+                        new User { FullName = "Nurse Sarah Johnson", Email = "sarah.johnson@healthnexus.com", PasswordHash = passwordHashService.HashPassword(DevelopmentNursePassword), RoleId = 3, IsActive = true, CreatedAt = DateTime.UtcNow },
+                        new User { FullName = "Nurse Maria Garcia", Email = "maria.garcia@healthnexus.com", PasswordHash = passwordHashService.HashPassword(DevelopmentNursePassword), RoleId = 3, IsActive = true, CreatedAt = DateTime.UtcNow },
+                        new User { FullName = "Nurse James Wilson", Email = "james.wilson@healthnexus.com", PasswordHash = passwordHashService.HashPassword(DevelopmentNursePassword), RoleId = 3, IsActive = true, CreatedAt = DateTime.UtcNow },
+                        new User { FullName = "Nurse Anna Brown", Email = "anna.brown@healthnexus.com", PasswordHash = passwordHashService.HashPassword(DevelopmentNursePassword), RoleId = 3, IsActive = true, CreatedAt = DateTime.UtcNow },
+                        new User { FullName = "Nurse Robert Taylor", Email = "robert.taylor@healthnexus.com", PasswordHash = passwordHashService.HashPassword(DevelopmentNursePassword), RoleId = 3, IsActive = true, CreatedAt = DateTime.UtcNow }
                     };
 
                     context.Users.AddRange(users);
                     await context.SaveChangesAsync();
+                }
+
+                if (isDevelopment)
+                {
+                    await RepairDevelopmentDemoCredentialsAsync(
+                        context,
+                        passwordHashService,
+                        isDevelopment);
                 }
 
                 // Seed Rooms (20 total)
@@ -292,12 +308,58 @@ namespace HealthNexus.Seeds
                     await context.SaveChangesAsync();
                 }
 
-                Console.WriteLine("✓ Database seeded successfully with comprehensive data");
+                logger.LogInformation(
+                    new EventId(7410, "DatabaseSeedingCompleted"),
+                    "Database seeding completed.");
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Console.WriteLine($"✗ Seed error: {ex.Message}");
+                logger.LogError(
+                    new EventId(7411, "DatabaseSeedingFailed"),
+                    "Database seeding failed; application startup will continue.");
             }
+        }
+
+        public static async Task RepairDevelopmentDemoCredentialsAsync(
+            HealthNexusDbContext context,
+            IPasswordHashService passwordHashService,
+            bool isDevelopment)
+        {
+            if (!isDevelopment)
+            {
+                return;
+            }
+
+            var demoAccounts = new Dictionary<string, (int RoleId, string Password)>
+            {
+                ["admin@healthnexus.com"] = (1, DevelopmentAdminPassword),
+                ["john.smith@healthnexus.com"] = (2, DevelopmentDoctorPassword),
+                ["sarah.johnson@healthnexus.com"] = (3, DevelopmentNursePassword)
+            };
+
+            var emails = demoAccounts.Keys.ToArray();
+            var users = await context.Users
+                .Where(user => emails.Contains(user.Email))
+                .ToListAsync();
+
+            foreach (var user in users)
+            {
+                if (!demoAccounts.TryGetValue(user.Email, out var demoAccount) ||
+                    user.RoleId != demoAccount.RoleId)
+                {
+                    continue;
+                }
+
+                if (!passwordHashService.VerifyPassword(
+                    demoAccount.Password,
+                    user.PasswordHash))
+                {
+                    user.PasswordHash =
+                        passwordHashService.HashPassword(demoAccount.Password);
+                }
+            }
+
+            await context.SaveChangesAsync();
         }
     }
 }

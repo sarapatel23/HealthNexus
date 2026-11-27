@@ -1,202 +1,46 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 
 <PageTitle>HealthNexus</PageTitle>
 
-<div class="layout-wrapper">
-    <!-- Sidebar Navigation -->
-    <nav class="sidebar">
-        <div class="sidebar-header">
-            <h5 class="mb-4">
-                <i class="bi bi-heart-pulse"></i> HealthNexus
-            </h5>
-        </div>
-        <ul class="nav flex-column">
-            <li class="nav-item">
-                <NavLink class="nav-link" href="/dashboard" Match="NavLinkMatch.All">
-                    <i class="bi bi-speedometer2"></i> Dashboard
-                </NavLink>
-            </li>
-            <li class="nav-item">
-                <NavLink class="nav-link" href="/patients">
-                    <i class="bi bi-people"></i> Patients
-                </NavLink>
-            </li>
-            <li class="nav-item">
-                <NavLink class="nav-link" href="/medical-records">
-                    <i class="bi bi-file-earmark-medical"></i> Records
-                </NavLink>
-            </li>
-            <li class="nav-item">
-                <NavLink class="nav-link" href="/admin">
-                    <i class="bi bi-shield-check"></i> Admin
-                </NavLink>
-            </li>
-        </ul>
-        <hr class="my-4" />
-        <button class="btn btn-outline-light btn-sm w-100">
-            <i class="bi bi-box-arrow-right"></i> Logout
-        </button>
-    </nav>
+<div class="app-shell">
+    <NavMenu IsOpen="isNavigationOpen" OnNavigate="CloseNavigation" />
+    @if (isNavigationOpen)
+    {
+        <button class="sidebar-scrim" aria-label="Close navigation" @onclick="CloseNavigation"></button>
+    }
 
-    <!-- Main Content Area -->
-    <div class="main-wrapper">
-        <!-- Top Bar -->
-        <header class="top-bar">
-            <div class="container-fluid">
-                <div class="d-flex justify-content-between align-items-center">
-                    <h6 class="mb-0">Medical Record Management</h6>
-                    <div class="user-info">
-                        <i class="bi bi-person-circle"></i>
-                        <span class="ms-2">Admin User</span>
-                    </div>
-                </div>
+    <div class="app-main">
+        <header class="app-topbar">
+            <button type="button"
+                    class="mobile-menu-button"
+                    aria-label="Toggle navigation"
+                    aria-expanded="@isNavigationOpen"
+                    @onclick="ToggleNavigation">
+                <i class="bi bi-list"></i>
+            </button>
+            <div class="topbar-context">
+                <span>HEALTHCARE OPERATIONS</span>
+            </div>
+            <div class="user-info">
+                <span class="user-avatar"><i class="bi bi-person"></i></span>
+                <AuthorizeView>
+                    <Authorized Context="authState">
+                        <span class="user-name">@authState.User.Identity?.Name</span>
+                    </Authorized>
+                </AuthorizeView>
             </div>
         </header>
 
-        <!-- Page Content -->
         <main class="page-content">
-            <div class="container-fluid">
-                @Body
-            </div>
+            @Body
         </main>
     </div>
 </div>
 
-<style>
-    :root {
-        --primary: #667eea;
-        --secondary: #764ba2;
-        --dark: #2c3e50;
-        --light: #f8f9fa;
-        --border: #dee2e6;
-    }
+@code {
+    private bool isNavigationOpen;
 
-    * {
-        margin: 0;
-        padding: 0;
-        box-sizing: border-box;
-    }
+    private void ToggleNavigation() => isNavigationOpen = !isNavigationOpen;
 
-    body {
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-        background: var(--light);
-    }
-
-    .layout-wrapper {
-        display: flex;
-        min-height: 100vh;
-    }
-
-    /* Sidebar Styles */
-    .sidebar {
-        width: 260px;
-        background: var(--dark);
-        color: white;
-        padding: 25px;
-        position: fixed;
-        height: 100vh;
-        overflow-y: auto;
-        box-shadow: 2px 0 8px rgba(0, 0, 0, 0.1);
-        z-index: 1000;
-    }
-
-    .sidebar-header h5 {
-        color: var(--primary);
-        font-weight: 700;
-        font-size: 18px;
-    }
-
-    .sidebar .nav-link {
-        color: #b8c1cc;
-        padding: 12px 15px;
-        margin-bottom: 8px;
-        border-radius: 8px;
-        transition: all 0.3s ease;
-        font-size: 14px;
-        font-weight: 500;
-    }
-
-    .sidebar .nav-link i {
-        width: 20px;
-        margin-right: 12px;
-        text-align: center;
-    }
-
-    .sidebar .nav-link:hover {
-        background: rgba(102, 126, 234, 0.1);
-        color: var(--primary);
-    }
-
-    .sidebar .nav-link.active {
-        background: var(--primary);
-        color: white;
-    }
-
-    /* Main Content Area */
-    .main-wrapper {
-        margin-left: 260px;
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-    }
-
-    .top-bar {
-        background: white;
-        padding: 15px 0;
-        border-bottom: 1px solid var(--border);
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-    }
-
-    .top-bar h6 {
-        color: var(--dark);
-        font-weight: 600;
-    }
-
-    .user-info {
-        display: flex;
-        align-items: center;
-        color: #666;
-        font-size: 14px;
-    }
-
-    .user-info i {
-        font-size: 24px;
-        color: var(--primary);
-    }
-
-    .page-content {
-        flex: 1;
-        padding: 30px;
-    }
-
-    /* Scrollbar Styling */
-    .sidebar::-webkit-scrollbar {
-        width: 6px;
-    }
-
-    .sidebar::-webkit-scrollbar-track {
-        background: rgba(255, 255, 255, 0.1);
-    }
-
-    .sidebar::-webkit-scrollbar-thumb {
-        background: rgba(255, 255, 255, 0.3);
-        border-radius: 3px;
-    }
-
-    .sidebar::-webkit-scrollbar-thumb:hover {
-        background: rgba(255, 255, 255, 0.5);
-    }
-
-    /* Responsive */
-    @@media (max-width: 768px) {
-        .sidebar {
-            transform: translateX(-100%);
-            transition: transform 0.3s ease;
-        }
-
-        .main-wrapper {
-            margin-left: 0;
-        }
-    }
-</style>
-
+    private void CloseNavigation() => isNavigationOpen = false;
+}

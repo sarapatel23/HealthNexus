@@ -1,0 +1,12 @@
+namespace HealthNexus.ApplicationLayer.Patients.Commands;
+
+public sealed record CreatePatientCommand
+{
+    public required string FullName { get; init; }
+    public DateTime DateOfBirth { get; init; }
+    public required string Gender { get; init; }
+    public required string ContactNumber { get; init; }
+    public required string Address { get; init; }
+    public int AssignedDoctorId { get; init; }
+    public string? MedicalHistory { get; init; }
+}

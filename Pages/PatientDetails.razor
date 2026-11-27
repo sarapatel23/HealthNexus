@@ -1,11 +1,17 @@
 @page "/patient-details/{patientId:int}"
-@inject IPatientService PatientService
+@attribute [Authorize(Roles = "Admin,Doctor")]
+@inject IGetPatientByIdQueryHandler GetPatientByIdQueryHandler
 @inject IMedicalRecordService MedicalRecordService
 @inject ITreatmentService TreatmentService
 @inject IBillService BillService
 @inject IAppointmentService AppointmentService
 @inject NavigationManager NavigationManager
 @inject IJSRuntime JSRuntime
+@inject ILogger<PatientDetails> Logger
+
+@using HealthNexus.ApplicationLayer.Patients.DTOs
+@using HealthNexus.ApplicationLayer.Patients.Handlers
+@using HealthNexus.ApplicationLayer.Patients.Queries
 
 <PageTitle>Patient Details - HealthNexus</PageTitle>
 
@@ -27,6 +33,10 @@
             <span class="visually-hidden">Loading...</span>
         </div>
     </div>
+}
+else if (!string.IsNullOrWhiteSpace(loadError))
+{
+    <div class="alert alert-danger" role="alert">@loadError</div>
 }
 else if (Patient == null)
 {
@@ -549,13 +559,14 @@ else
     [Parameter]
     public int PatientId { get; set; }
 
-    private PatientDto Patient;
-    private List<MedicalRecordDto> MedicalRecords;
-    private List<TreatmentDto> Treatments;
-    private List<BillDto> Bills;
-    private List<AppointmentDto> Appointments;
+    private PatientResultDto? Patient;
+    private List<MedicalRecordDto> MedicalRecords = new();
+    private List<TreatmentDto> Treatments = new();
+    private List<BillDto> Bills = new();
+    private List<AppointmentDto> Appointments = new();
     private string activeTab = "records";
     private bool Loading = true;
+    private string? loadError;
 
     private int MedicalRecordsCount => MedicalRecords?.Count ?? 0;
     private int ActiveTreatments => Treatments?.Count(t => t.Status == "Ongoing") ?? 0;
@@ -566,15 +577,20 @@ else
     {
         try
         {
-            Patient = await PatientService.GetPatientByIdAsync(PatientId);
+            var result = await GetPatientByIdQueryHandler.HandleAsync(new GetPatientByIdQuery(PatientId));
+            Patient = result.Patient;
+
             MedicalRecords = await MedicalRecordService.GetRecordsByPatientAsync(PatientId);
             Treatments = await TreatmentService.GetTreatmentsByPatientAsync(PatientId);
             Bills = await BillService.GetBillsByPatientAsync(PatientId);
             Appointments = await AppointmentService.GetAppointmentsByPatientAsync(PatientId);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Console.WriteLine($"Error: {ex.Message}");
+            Logger.LogError(
+                new EventId(7405, "PatientDetailsLoadFailed"),
+                "Patient details load failed.");
+            loadError = "Patient details could not be loaded. Please try again.";
         }
         finally
         {

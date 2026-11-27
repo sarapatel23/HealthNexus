@@ -1,9 +1,15 @@
 @page "/dashboard"
-@inject IPatientService PatientService
+@attribute [Authorize(Roles = "Admin,Doctor")]
+@inject IGetPatientsQueryHandler GetPatientsQueryHandler
 @inject IMedicalRecordService MedicalRecordService
 @inject ITreatmentService TreatmentService
 @inject IBillService BillService
 @inject IAppointmentService AppointmentService
+@inject ILogger<Dashboard> Logger
+
+@using HealthNexus.ApplicationLayer.Patients.DTOs
+@using HealthNexus.ApplicationLayer.Patients.Handlers
+@using HealthNexus.ApplicationLayer.Patients.Queries
 
 <PageTitle>Dashboard - HealthNexus</PageTitle>
 
@@ -14,6 +20,11 @@
         <p class="text-muted">Welcome back! Here's your system overview.</p>
     </div>
 </div>
+
+@if (!string.IsNullOrWhiteSpace(loadError))
+{
+    <div class="alert alert-danger" role="alert">@loadError</div>
+}
 
 <!-- Stats Cards -->
 <div class="row mb-4">
@@ -368,7 +379,7 @@
 </style>
 
 @code {
-    private List<PatientDto> RecentPatients;
+    private List<PatientResultDto> RecentPatients = new();
     private int TotalPatients = 0;
     private int TotalRecords = 0;
     private int ActiveTreatments = 0;
@@ -377,13 +388,15 @@
     private int CompletedTreatments = 0;
     private int PaidBills = 0;
     private int TodayVisits = 0;
+    private string? loadError;
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
             // Load patients
-            RecentPatients = await PatientService.GetAllPatientsAsync();
+            var patientsResult = await GetPatientsQueryHandler.HandleAsync(new GetPatientsQuery());
+            RecentPatients = patientsResult.Patients.ToList();
             TotalPatients = RecentPatients?.Count ?? 0;
 
             // Load and calculate stats
@@ -404,9 +417,12 @@
             var today = DateTime.UtcNow.Date;
             TodayVisits = records?.Count(r => r.CreatedAt.Date == today) ?? 0;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Console.WriteLine($"Error: {ex.Message}");
+            Logger.LogError(
+                new EventId(7404, "DashboardLoadFailed"),
+                "Dashboard data load failed.");
+            loadError = "Dashboard data could not be loaded. Please try again.";
         }
     }
 }

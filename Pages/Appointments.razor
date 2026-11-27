@@ -1,0 +1,86 @@
+@page "/appointments"
+@attribute [Authorize(Roles = "Admin,Doctor")]
+@inject IAppointmentService AppointmentService
+@inject ILogger<Appointments> Logger
+
+<PageTitle>Appointments - HealthNexus</PageTitle>
+
+<h2 class="fw-bold mb-4">Appointments</h2>
+
+@if (isLoading)
+{
+    <div class="text-center p-5">
+        <div class="spinner-border" role="status">
+            <span class="visually-hidden">Loading appointments...</span>
+        </div>
+    </div>
+}
+else if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger" role="alert">@errorMessage</div>
+}
+else if (appointments.Count == 0)
+{
+    <div class="alert alert-info" role="status">No appointments found.</div>
+}
+else
+{
+    <div class="card shadow-sm border-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Patient</th>
+                        <th>Doctor</th>
+                        <th>Date and time</th>
+                        <th>Status</th>
+                        <th>Reason</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var appointment in appointments)
+                    {
+                        <tr>
+                            <td>
+                                <a href="@($"/patient-details/{appointment.PatientId}")">@appointment.PatientName</a>
+                            </td>
+                            <td>@appointment.DoctorName</td>
+                            <td>@appointment.AppointmentDate.ToString("MMM dd, yyyy h:mm tt")</td>
+                            <td>@appointment.Status</td>
+                            <td>@appointment.Reason</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    private List<AppointmentDto> appointments = [];
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            appointments = await AppointmentService.GetAllAppointmentsAsync();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            errorMessage = "You are not permitted to view these appointments.";
+        }
+        catch (Exception)
+        {
+            Logger.LogError(
+                new EventId(7406, "AppointmentListLoadFailed"),
+                "Appointment list load failed.");
+            errorMessage = "Appointments could not be loaded. Please try again.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

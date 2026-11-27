@@ -1,7 +1,6 @@
 @page "/login"
 @layout LoginLayout
-@inject IAuthService AuthService
-@inject NavigationManager Navigation
+@attribute [AllowAnonymous]
 
 <div class="login-container">
     <div class="login-card">
@@ -10,60 +9,50 @@
             <p>Medical Record Management System</p>
         </div>
 
-        @if (!string.IsNullOrEmpty(ErrorMessage))
+        @if (Error == "invalid")
         {
             <div class="alert alert-danger" role="alert">
-                <i class="bi bi-exclamation-circle-fill"></i> @ErrorMessage
+                <i class="bi bi-exclamation-circle-fill"></i> Invalid email or password.
+            </div>
+        }
+        else if (Error == "forbidden")
+        {
+            <div class="alert alert-danger" role="alert">
+                <i class="bi bi-exclamation-circle-fill"></i> You do not have permission to access that page.
             </div>
         }
 
-        <EditForm Model="@LoginModel" OnValidSubmit="HandleLogin">
-            <DataAnnotationsValidator />
-            
+        <form method="post" action="/auth/login">
+            <AntiforgeryToken />
             <div class="form-group mb-3">
                 <label for="email" class="form-label">Email Address</label>
-                <InputText 
+                <input
                     id="email"
+                    name="Email"
+                    type="email"
                     class="form-control form-control-lg" 
                     placeholder="Enter your email"
-                    @bind-Value="LoginModel.Email"
-                />
-                <ValidationMessage For="@(() => LoginModel.Email)" class="text-danger small" />
+                    autocomplete="username"
+                    required />
             </div>
 
             <div class="form-group mb-3">
                 <label for="password" class="form-label">Password</label>
-                <InputText 
+                <input
                     id="password"
+                    name="Password"
                     type="password"
                     class="form-control form-control-lg" 
                     placeholder="Enter your password"
-                    @bind-Value="LoginModel.Password"
-                />
-                <ValidationMessage For="@(() => LoginModel.Password)" class="text-danger small" />
+                    autocomplete="current-password"
+                    required />
             </div>
 
-            <button type="submit" class="btn btn-primary btn-lg w-100 mb-3" disabled="@IsLoading">
-                @if (IsLoading)
-                {
-                    <span class="spinner-border spinner-border-sm me-2"></span>
-                    <span>Signing in...</span>
-                }
-                else
-                {
-                    <span>Sign In</span>
-                }
+            <button type="submit" class="btn btn-primary btn-lg w-100 mb-3">
+                <span>Sign In</span>
             </button>
-        </EditForm>
+        </form>
 
-        <div class="login-footer">
-            <p class="text-muted small">Demo Credentials:</p>
-            <ul class="text-muted small">
-                <li><strong>Admin:</strong> admin@healthnexus.com / admin123</li>
-                <li><strong>Doctor:</strong> doctor@healthnexus.com / doctor123</li>
-                <li><strong>Nurse:</strong> nurse@healthnexus.com / nurse123</li>
-            </ul>
-        </div>
     </div>
 </div>
 
@@ -73,55 +62,66 @@
         justify-content: center;
         align-items: center;
         min-height: 100vh;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100dvh;
+        padding: 32px 18px;
+        background:
+            radial-gradient(circle at 85% 15%, rgba(71, 177, 182, .2), transparent 28rem),
+            linear-gradient(145deg, #123942 0%, #176875 100%);
     }
 
     .login-card {
-        background: white;
-        border-radius: 12px;
-        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
-        padding: 40px;
+        background: #fff;
+        border: 1px solid rgba(255, 255, 255, .6);
+        border-radius: 16px;
+        box-shadow: 0 24px 70px rgba(9, 36, 42, .24);
+        padding: clamp(24px, 5vw, 40px);
         width: 100%;
-        max-width: 400px;
+        max-width: 430px;
     }
 
     .login-header {
         text-align: center;
-        margin-bottom: 30px;
+        margin-bottom: 28px;
     }
 
     .login-header h1 {
-        color: #667eea;
+        color: #167d8d;
         font-weight: 700;
-        font-size: 28px;
+        font-size: 30px;
         margin-bottom: 5px;
+        letter-spacing: -.04em;
     }
 
     .login-header p {
-        color: #999;
+        color: #70858b;
         font-size: 13px;
-        letter-spacing: 0.5px;
+        letter-spacing: .03em;
     }
 
-    .form-control:focus {
-        border-color: #667eea;
-        box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+    .login-card .form-control {
+        min-height: 48px;
+        border-radius: 8px;
     }
 
-    .btn-primary {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        border: none;
+    .login-card .btn-primary {
+        min-height: 48px;
+        border-color: #167d8d;
+        border-radius: 8px;
+        background: #167d8d;
         font-weight: 600;
     }
 
-    .btn-primary:hover {
-        background: linear-gradient(135deg, #5568d3 0%, #6a4295 100%);
+    .login-card .btn-primary:hover {
+        border-color: #116674;
+        background: #116674;
     }
 
-    .login-footer {
-        margin-top: 20px;
-        padding-top: 20px;
-        border-top: 1px solid #eee;
+    .login-shell {
+        min-height: 100vh;
     }
 </style>
 
+@code {
+    [SupplyParameterFromQuery]
+    public string? Error { get; set; }
+}

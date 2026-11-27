@@ -1,6 +1,12 @@
 @page "/bills"
+@attribute [Authorize(Roles = "Admin")]
 @inject IBillService BillService
+@inject IGetPatientsQueryHandler GetPatientsQueryHandler
 @inject IJSRuntime JSRuntime
+@inject ILogger<Bills> Logger
+@using HealthNexus.ApplicationLayer.Patients.DTOs
+@using HealthNexus.ApplicationLayer.Patients.Handlers
+@using HealthNexus.ApplicationLayer.Patients.Queries
 
 <PageTitle>Bills - HealthNexus</PageTitle>
 
@@ -17,6 +23,11 @@
             </button>
         </div>
     </div>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger" role="alert">@errorMessage</div>
+    }
 
     <!-- Search and Filter -->
     <div class="row mb-3">
@@ -121,46 +132,91 @@
                     <h5 class="modal-title">@(isEditing ? "Edit Bill" : "Add Bill")</h5>
                     <button class="btn-close" @onclick="CloseModal"></button>
                 </div>
-                <div class="modal-body">
-                    <form>
+                <EditForm Model="currentBill" OnValidSubmit="SaveBill">
+                    <div class="modal-body">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary />
+                        <div class="mb-3">
+                            <label class="form-label">Patient</label>
+                            <InputSelect class="form-select" @bind-Value="currentBill.PatientId" disabled="@isEditing">
+                                <option value="0">Select Patient</option>
+                                @foreach (var patient in patients)
+                                {
+                                    <option value="@patient.Id">@patient.FullName (ID: @patient.Id)</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="@(() => currentBill.PatientId)" />
+                        </div>
                         <div class="mb-3">
                             <label class="form-label">Bill Number</label>
-                            <input type="text" class="form-control" @bind="currentBill.BillNumber" placeholder="Enter bill number">
+                            <InputText class="form-control" @bind-Value="currentBill.BillNumber" placeholder="Enter bill number" />
+                            <ValidationMessage For="@(() => currentBill.BillNumber)" />
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Issue Date</label>
+                                <InputDate class="form-control" @bind-Value="currentBill.IssueDate" />
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Due Date</label>
+                                <InputDate class="form-control" @bind-Value="currentBill.DueDate" />
+                            </div>
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Status</label>
-                            <select class="form-select" @bind="currentBill.Status">
+                            <InputSelect class="form-select" @bind-Value="currentBill.Status">
                                 <option value="Pending">Pending</option>
                                 <option value="Partial">Partial</option>
                                 <option value="Paid">Paid</option>
                                 <option value="Overdue">Overdue</option>
-                            </select>
+                            </InputSelect>
                         </div>
                         <div class="row">
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">Total Amount</label>
-                                <input type="number" class="form-control" @bind="currentBill.TotalAmount" step="0.01">
+                                <InputNumber class="form-control" @bind-Value="currentBill.TotalAmount" />
+                                <ValidationMessage For="@(() => currentBill.TotalAmount)" />
                             </div>
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">Paid Amount</label>
-                                <input type="number" class="form-control" @bind="currentBill.PaidAmount" step="0.01">
+                                <InputNumber class="form-control" @bind-Value="currentBill.PaidAmount" />
+                                <ValidationMessage For="@(() => currentBill.PaidAmount)" />
                             </div>
                         </div>
-                    </form>
-                </div>
-                <div class="modal-footer">
-                    <button class="btn btn-secondary" @onclick="CloseModal">Cancel</button>
-                    <button class="btn btn-primary" @onclick="SaveBill">Save</button>
-                </div>
+                        <div class="mb-3">
+                            <label class="form-label">Description</label>
+                            <InputTextArea class="form-control" @bind-Value="currentBill.Description" />
+                            <ValidationMessage For="@(() => currentBill.Description)" />
+                        </div>
+                        <div class="form-check mb-3">
+                            <InputCheckbox class="form-check-input" @bind-Value="currentBill.IsLowCostApplied" />
+                            <label class="form-check-label">Low-cost support applied</label>
+                        </div>
+                        @if (currentBill.IsLowCostApplied)
+                        {
+                            <div class="mb-3">
+                                <label class="form-label">Discount Percentage</label>
+                                <InputNumber class="form-control" @bind-Value="currentBill.DiscountPercentage" />
+                                <ValidationMessage For="@(() => currentBill.DiscountPercentage)" />
+                            </div>
+                        }
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" type="button" @onclick="CloseModal">Cancel</button>
+                        <button class="btn btn-primary" type="submit">Save</button>
+                    </div>
+                </EditForm>
             </div>
         </div>
     </div>
 }
 
 @code {
-    private List<BillDto> bills;
+    private List<BillDto> bills = new();
     private List<BillDto> filteredBills = new();
     private BillDto currentBill = new();
+    private List<PatientResultDto> patients = new();
+    private string? errorMessage;
     private bool showModal = false;
     private bool isEditing = false;
     private string searchTerm = "";
@@ -173,8 +229,18 @@
 
     private async Task LoadBills()
     {
-        bills = await BillService.GetAllBillsAsync();
-        FilterBills();
+        try
+        {
+            var patientResult = await GetPatientsQueryHandler.HandleAsync(new GetPatientsQuery());
+            patients = patientResult.Patients.ToList();
+            bills = await BillService.GetAllBillsAsync();
+            FilterBills();
+            errorMessage = null;
+        }
+        catch (Exception exception)
+        {
+            SetBillError(exception, "Bills could not be loaded. Please try again.", 7407, "BillListLoadFailed");
+        }
     }
 
     private void FilterBills()
@@ -200,10 +266,14 @@
         {
             Id = bill.Id,
             PatientId = bill.PatientId,
+            TreatmentId = bill.TreatmentId,
             BillNumber = bill.BillNumber,
+            IssueDate = bill.IssueDate,
+            DueDate = bill.DueDate,
             Status = bill.Status,
             TotalAmount = bill.TotalAmount,
             PaidAmount = bill.PaidAmount,
+            Description = bill.Description,
             IsLowCostApplied = bill.IsLowCostApplied,
             DiscountPercentage = bill.DiscountPercentage
         };
@@ -213,24 +283,66 @@
 
     private async Task SaveBill()
     {
-        if (isEditing)
+        try
         {
-            await BillService.UpdateBillAsync(currentBill);
+            if (isEditing)
+            {
+                await BillService.UpdateBillAsync(currentBill);
+            }
+            else
+            {
+                await BillService.AddBillAsync(currentBill);
+            }
+            CloseModal();
+            await LoadBills();
         }
-        else
+        catch (Exception exception)
         {
-            await BillService.AddBillAsync(currentBill);
+            SetBillError(exception, "The bill could not be saved. Please try again.", 7408, "BillSaveFailed");
         }
-        CloseModal();
-        await LoadBills();
     }
 
     private async Task DeleteBill(int id)
     {
         if (await ConfirmDelete())
         {
-            await BillService.DeleteBillAsync(id);
-            await LoadBills();
+            try
+            {
+                await BillService.DeleteBillAsync(id);
+                await LoadBills();
+            }
+            catch (Exception exception)
+            {
+                SetBillError(exception, "The bill could not be deleted. Please try again.", 7409, "BillDeletionFailed");
+            }
+        }
+    }
+
+    private void SetBillError(
+        Exception exception,
+        string fallbackMessage,
+        int eventId,
+        string eventName)
+    {
+        switch (exception)
+        {
+            case ArgumentException when exception is not ArgumentNullException:
+                errorMessage = exception.Message;
+                break;
+            case InvalidOperationException invalidOperation
+                when invalidOperation.Message == "The treatment must belong to the bill's patient.":
+                errorMessage = invalidOperation.Message;
+                break;
+            case KeyNotFoundException:
+                errorMessage = "The requested bill, patient, or treatment could not be found.";
+                break;
+            case UnauthorizedAccessException:
+                errorMessage = "You are not permitted to manage bills.";
+                break;
+            default:
+                Logger.LogError(new EventId(eventId, eventName), "Unexpected bill operation failure.");
+                errorMessage = fallbackMessage;
+                break;
         }
     }
 

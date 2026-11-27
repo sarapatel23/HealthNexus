@@ -1,10 +1,29 @@
 @page "/patients"
-@inject IPatientService PatientService
+@attribute [Authorize(Roles = "Admin,Doctor")]
 @inject NavigationManager NavigationManager
+@inject ICreatePatientCommandHandler CreatePatientCommandHandler
+@inject IUpdatePatientCommandHandler UpdatePatientCommandHandler
+@inject IDeletePatientCommandHandler DeletePatientCommandHandler
+@inject IGetPatientsQueryHandler GetPatientsQueryHandler
+@inject IGetActiveDoctorsQueryHandler GetActiveDoctorsQueryHandler
+@inject ILogger<Patients> Logger
 
-@using System.ComponentModel.DataAnnotations
+@using HealthNexus.ApplicationLayer.Patients.Commands
+@using HealthNexus.ApplicationLayer.Patients.DTOs
+@using HealthNexus.ApplicationLayer.Patients.Handlers
+@using HealthNexus.ApplicationLayer.Patients.Queries
+@using HealthNexus.Pages.Models
+@implements IDisposable
 
 <PageTitle>Patients - HealthNexus</PageTitle>
+
+@if (!string.IsNullOrWhiteSpace(businessError))
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @businessError
+        <button type="button" class="btn-close" aria-label="Close" @onclick="ClearBusinessError"></button>
+    </div>
+}
 
 <!-- Header -->
 <div class="row mb-4">
@@ -12,11 +31,15 @@
         <h2 class="fw-bold">Patient Management</h2>
         <p class="text-muted">View and manage all patient records</p>
     </div>
-    <div class="col-auto">
-        <button class="btn btn-primary" @onclick="OpenAddPatientModal">
-            <i class="bi bi-plus-circle"></i> Add Patient
-        </button>
-    </div>
+    <AuthorizeView Roles="Admin">
+        <Authorized>
+            <div class="col-auto">
+                <button class="btn btn-primary" disabled="@isLoading" @onclick="OpenAddPatientModal">
+                    <i class="bi bi-plus-circle"></i> Add Patient
+                </button>
+            </div>
+        </Authorized>
+    </AuthorizeView>
 </div>
 
 <!-- Search & Filter -->
@@ -24,14 +47,15 @@
     <div class="card-body">
         <div class="row">
             <div class="col-md-6 mb-2">
-                <input type="text" class="form-control" placeholder="Search by name or email..." @onchange="@((ChangeEventArgs e) => SearchPatients(e.Value?.ToString()))" />
+                <input type="text" class="form-control" disabled="@isLoading" placeholder="Search by name or email..." value="@searchTerm" @onchange="SearchPatients" />
             </div>
             <div class="col-md-6 mb-2">
-                <select class="form-select" @onchange="@((ChangeEventArgs e) => FilterByDoctor(e.Value?.ToString()))">
+                <select class="form-select" disabled="@isLoading" value="@selectedDoctorId" @onchange="FilterByDoctor">
                     <option value="">All Doctors</option>
-                    <option value="1">Dr. John Smith</option>
-                    <option value="2">Dr. Manjeet Singh</option>
-                    <option value="3">Dr. Sara Patel</option>
+                    @foreach (var doctor in activeDoctors)
+                    {
+                        <option value="@doctor.Id">@doctor.FullName</option>
+                    }
                 </select>
             </div>
         </div>
@@ -41,7 +65,7 @@
 <!-- Patients Table -->
 <div class="card shadow-sm border-0">
     <div class="table-responsive">
-        @if (PatientList == null)
+        @if (isLoading || PatientList == null)
         {
             <div class="text-center p-5">
                 <div class="spinner-border" role="status">
@@ -89,12 +113,16 @@
                                 <button class="btn btn-sm btn-outline-primary me-2" title="View" @onclick="@(() => ViewPatient(patient.Id))">
                                     <i class="bi bi-eye"></i>
                                 </button>
-                                <button class="btn btn-sm btn-outline-warning me-2" title="Edit" @onclick="@(() => EditPatient(patient))">
-                                    <i class="bi bi-pencil"></i>
-                                </button>
-                                <button class="btn btn-sm btn-outline-danger" title="Delete" @onclick="@(() => DeletePatient(patient.Id))">
-                                    <i class="bi bi-trash"></i>
-                                </button>
+                                <AuthorizeView Roles="Admin">
+                                    <Authorized>
+                                        <button class="btn btn-sm btn-outline-warning me-2" title="Edit" @onclick="@(() => EditPatient(patient))">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-danger" title="Delete" @onclick="@(() => DeletePatient(patient.Id))">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </Authorized>
+                                </AuthorizeView>
                             </td>
                         </tr>
                     }
@@ -103,6 +131,23 @@
         }
     </div>
 </div>
+
+@if (totalPages > 1)
+{
+    <div class="d-flex justify-content-between align-items-center mt-3">
+        <button class="btn btn-outline-secondary"
+                disabled="@(isLoading || currentPage == 1)"
+                @onclick="PreviousPage">
+            Previous
+        </button>
+        <span>Page @currentPage of @totalPages</span>
+        <button class="btn btn-outline-secondary"
+                disabled="@(isLoading || currentPage == totalPages)"
+                @onclick="NextPage">
+            Next
+        </button>
+    </div>
+}
 
 <!-- Add/Edit Patient Modal -->
 <div class="modal @(showModal ? "show d-block" : "")" style="background: @(showModal ? "rgba(0,0,0,0.5)" : "transparent");">
@@ -161,17 +206,28 @@
                         <label class="form-label">Assigned Doctor</label>
                         <InputSelect class="form-select" @bind-Value="patientForm.AssignedDoctorId">
                             <option value="0">Select Doctor</option>
-                            <option value="2">Dr. John Smith</option>
-                            <option value="3">Dr. Manjeet Singh</option>
-                            <option value="4">Dr. Sara Patel</option>
+                            @foreach (var doctor in activeDoctors)
+                            {
+                                <option value="@doctor.Id">@doctor.FullName</option>
+                            }
                         </InputSelect>
                         <ValidationMessage For="@(() => patientForm.AssignedDoctorId)" />
                     </div>
 
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" @onclick="CloseModal">Cancel</button>
-                        <button type="submit" class="btn btn-primary">Save Patient</button>
-                    </div>
+                                <button type="button" class="btn btn-secondary" disabled="@isSaving" @onclick="CloseModal">Cancel</button>
+                                <button type="submit" class="btn btn-primary" disabled="@isSaving">
+                                    @if (isSaving)
+                                    {
+                                        <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                        <span>Saving...</span>
+                                    }
+                                    else
+                                    {
+                                        <span>Save Patient</span>
+                                    }
+                                </button>
+                            </div>
                 </EditForm>
             </div>
         </div>
@@ -210,61 +266,124 @@
 </style>
 
 @code {
-    private List<PatientDto> PatientList;
-    private List<PatientDto> allPatients;
-    private PatientDto editingPatient;
+    private List<PatientDto> PatientList = new();
+    private PatientDto? editingPatient;
     private PatientFormModel patientForm = new();
+    private string searchTerm = string.Empty;
+    private string selectedDoctorId = string.Empty;
+    private int currentPage = 1;
+    private int totalPages;
     private bool showModal = false;
+    private CancellationTokenSource loadCancellation = new();
+    private string? businessError;
+    private bool isLoading;
+    private bool isSaving;
+    private List<ActiveDoctorDto> activeDoctors = new();
 
     protected override async Task OnInitializedAsync()
     {
+        await LoadActiveDoctors();
         await LoadPatients();
+    }
+
+    private async Task LoadActiveDoctors()
+    {
+        try
+        {
+            activeDoctors = (await GetActiveDoctorsQueryHandler.HandleAsync(
+                    new GetActiveDoctorsQuery(),
+                    loadCancellation.Token))
+                .ToList();
+        }
+        catch (OperationCanceledException) when (loadCancellation.IsCancellationRequested)
+        {
+        }
+        catch (Exception)
+        {
+            Logger.LogError(
+                new EventId(7410, "ActiveDoctorListLoadFailed"),
+                "Active doctor list load failed.");
+            businessError = "Available doctors could not be loaded. Please try again.";
+        }
     }
 
     private async Task LoadPatients()
     {
+        ClearBusinessError();
+        loadCancellation.Cancel();
+        loadCancellation.Dispose();
+        var requestCancellation = new CancellationTokenSource();
+        loadCancellation = requestCancellation;
+        var cancellationToken = requestCancellation.Token;
+        isLoading = true;
+
         try
         {
-            allPatients = await PatientService.GetAllPatientsAsync();
-            PatientList = new List<PatientDto>(allPatients);
+            int? assignedDoctorId = int.TryParse(selectedDoctorId, out var parsedDoctorId)
+                ? parsedDoctorId
+                : null;
+            var result = await GetPatientsQueryHandler.HandleAsync(
+                new GetPatientsQuery(searchTerm, assignedDoctorId, currentPage, 10),
+                cancellationToken);
+            PatientList = result.Patients
+                .Select(MapToLegacyDto)
+                .ToList();
+            totalPages = result.TotalPages;
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            Console.WriteLine($"Error loading patients: {ex.Message}");
+        }
+        catch (Exception)
+        {
+            Logger.LogError(
+                new EventId(7401, "PatientListLoadFailed"),
+                "Patient list load failed.");
+            businessError = "Patients could not be loaded. Please try again.";
+        }
+        finally
+        {
+            if (ReferenceEquals(loadCancellation, requestCancellation))
+            {
+                isLoading = false;
+            }
         }
     }
 
-    private void SearchPatients(string searchTerm)
+    private async Task SearchPatients(ChangeEventArgs args)
     {
-        if (string.IsNullOrWhiteSpace(searchTerm))
+        searchTerm = args.Value?.ToString() ?? string.Empty;
+        currentPage = 1;
+        await LoadPatients();
+    }
+
+    private async Task FilterByDoctor(ChangeEventArgs args)
+    {
+        selectedDoctorId = args.Value?.ToString() ?? string.Empty;
+        currentPage = 1;
+        await LoadPatients();
+    }
+
+    private async Task PreviousPage()
+    {
+        if (currentPage > 1)
         {
-            PatientList = new List<PatientDto>(allPatients);
-        }
-        else
-        {
-            PatientList = allPatients
-                .Where(p => p.FullName.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
-                           p.ContactNumber.Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
-                .ToList();
+            currentPage--;
+            await LoadPatients();
         }
     }
 
-    private void FilterByDoctor(string doctorId)
+    private async Task NextPage()
     {
-        if (string.IsNullOrWhiteSpace(doctorId))
+        if (currentPage < totalPages)
         {
-            PatientList = new List<PatientDto>(allPatients);
-        }
-        else if (int.TryParse(doctorId, out int docId))
-        {
-            PatientList = allPatients
-                .Where(p => p.AssignedDoctorId == docId)
-                .ToList();
+            currentPage++;
+            await LoadPatients();
         }
     }
 
     private void OpenAddPatientModal()
     {
+        ClearBusinessError();
         editingPatient = null;
         patientForm = new PatientFormModel();
         showModal = true;
@@ -272,6 +391,7 @@
 
     private void EditPatient(PatientDto patient)
     {
+        ClearBusinessError();
         editingPatient = patient;
         patientForm = new PatientFormModel
         {
@@ -289,50 +409,119 @@
 
     private async Task SavePatient()
     {
+        if (isSaving)
+        {
+            return;
+        }
+
+        ClearBusinessError();
+        isSaving = true;
+
         try
         {
-            var patientDto = new PatientDto
-            {
-                Id = patientForm.Id,
-                FullName = patientForm.FullName,
-                DateOfBirth = patientForm.DateOfBirth,
-                Gender = patientForm.Gender,
-                ContactNumber = patientForm.ContactNumber,
-                Address = patientForm.Address,
-                MedicalHistory = patientForm.MedicalHistory,
-                AssignedDoctorId = patientForm.AssignedDoctorId
-            };
-
             if (patientForm.Id == 0)
             {
-                await PatientService.AddPatientAsync(patientDto);
+                var command = PatientFormMapper.ToCreateCommand(patientForm);
+                var result = await CreatePatientCommandHandler.HandleAsync(command);
+                _ = result;
             }
             else
             {
-                await PatientService.UpdatePatientAsync(patientDto);
+                var command = MapToUpdateCommand(patientForm);
+                var result = await UpdatePatientCommandHandler.HandleAsync(command);
+                _ = result;
             }
 
             CloseModal();
             await LoadPatients();
         }
-        catch (Exception ex)
+        catch (ArgumentException ex)
         {
-            Console.WriteLine($"Error saving patient: {ex.Message}");
+            businessError = ex.Message;
         }
+        catch (InvalidOperationException ex)
+        {
+            businessError = ex.Message;
+        }
+        catch (KeyNotFoundException ex)
+        {
+            businessError = ex.Message;
+        }
+        catch (Exception)
+        {
+            Logger.LogError(
+                new EventId(7402, "PatientSaveFailed"),
+                "Patient save failed.");
+            businessError = "The patient could not be saved. Please try again.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private static UpdatePatientCommand MapToUpdateCommand(PatientFormModel form)
+    {
+        return new UpdatePatientCommand
+        {
+            Id = form.Id,
+            FullName = form.FullName,
+            DateOfBirth = form.DateOfBirth,
+            Gender = form.Gender,
+            ContactNumber = form.ContactNumber,
+            Address = form.Address,
+            MedicalHistory = form.MedicalHistory,
+            AssignedDoctorId = form.AssignedDoctorId
+        };
+    }
+
+    private static PatientDto MapToLegacyDto(PatientResultDto patient)
+    {
+        return new PatientDto
+        {
+            Id = patient.Id,
+            FullName = patient.FullName,
+            DateOfBirth = patient.DateOfBirth,
+            Gender = patient.Gender,
+            ContactNumber = patient.ContactNumber,
+            Address = patient.Address,
+            MedicalHistory = patient.MedicalHistory ?? string.Empty,
+            AssignedDoctorId = patient.AssignedDoctorId,
+            AssignedDoctorName = patient.AssignedDoctorName ?? string.Empty
+        };
     }
 
     private async Task DeletePatient(int patientId)
     {
+        ClearBusinessError();
+
         if (await JSRuntime.InvokeAsync<bool>("confirm", "Are you sure you want to delete this patient?"))
         {
             try
             {
-                await PatientService.DeletePatientAsync(patientId);
+                var result = await DeletePatientCommandHandler.HandleAsync(new DeletePatientCommand(patientId));
+                if (!result.Deleted)
+                {
+                    businessError = "The patient was not found and could not be deleted.";
+                    return;
+                }
+
                 await LoadPatients();
             }
-            catch (Exception ex)
+            catch (InvalidOperationException ex)
             {
-                Console.WriteLine($"Error deleting patient: {ex.Message}");
+                businessError = ex.Message;
+            }
+            catch (ArgumentException ex)
+            {
+                businessError = ex.Message;
+            }
+            catch (Exception)
+            {
+                Logger.LogError(
+                    new EventId(7403, "PatientDeletionFailed"),
+                    "Patient deletion failed.");
+                businessError = "The patient could not be deleted. Please try again.";
             }
         }
     }
@@ -349,25 +538,16 @@
         editingPatient = null;
     }
 
-    @inject IJSRuntime JSRuntime
-
-    private class PatientFormModel
+    private void ClearBusinessError()
     {
-        public int Id { get; set; }
-        [Required(ErrorMessage = "Full name is required")]
-        public string FullName { get; set; }
-        [Required(ErrorMessage = "Date of birth is required")]
-        public DateTime DateOfBirth { get; set; }
-        [Required(ErrorMessage = "Gender is required")]
-        public string Gender { get; set; }
-        [Required(ErrorMessage = "Contact number is required")]
-        public string ContactNumber { get; set; }
-        [Required(ErrorMessage = "Address is required")]
-        public string Address { get; set; }
-        public string MedicalHistory { get; set; }
-        [Required(ErrorMessage = "Please assign a doctor")]
-        public int AssignedDoctorId { get; set; }
+        businessError = null;
     }
+
+    public void Dispose()
+    {
+        loadCancellation.Cancel();
+        loadCancellation.Dispose();
+    }
+
+    @inject IJSRuntime JSRuntime
 }
-
-

@@ -1,4 +1,5 @@
 ﻿@page "/fetchdata"
+@attribute [Authorize(Roles = "Admin")]
 @using HealthNexus.Data
 @inject WeatherForecastService ForecastService
 

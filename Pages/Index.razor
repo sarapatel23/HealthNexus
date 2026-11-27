@@ -1,60 +1,10 @@
-﻿@page "/"
+@page "/"
+@attribute [AllowAnonymous]
 @inject NavigationManager Navigation
 
-<PageTitle>Welcome - HealthNexus</PageTitle>
-
-<div class="welcome-container">
-    <div class="welcome-content">
-        <h1>HealthNexus</h1>
-        <p class="subtitle">Secure Medical Record Management System</p>
-        <p class="description">
-            A comprehensive platform for managing patient records, medical history, and treatment information
-            with role-based access control for healthcare professionals.
-        </p>
-        
-        <button class="btn btn-primary btn-lg" @onclick="@(() => Navigation.NavigateTo("/login"))">
-            Get Started
-        </button>
-    </div>
-</div>
-
-<style>
-    .welcome-container {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        min-height: 100vh;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+@code {
+    protected override void OnInitialized()
+    {
+        Navigation.NavigateTo("/login", replace: true);
     }
-
-    .welcome-content {
-        text-align: center;
-        color: white;
-    }
-
-    .welcome-content h1 {
-        font-size: 48px;
-        font-weight: 700;
-        margin-bottom: 10px;
-    }
-
-    .welcome-content .subtitle {
-        font-size: 20px;
-        margin-bottom: 20px;
-        opacity: 0.95;
-    }
-
-    .welcome-content .description {
-        font-size: 16px;
-        max-width: 500px;
-        margin: 0 auto 40px;
-        opacity: 0.9;
-        line-height: 1.6;
-    }
-
-    .btn {
-        padding: 12px 40px;
-        font-weight: 600;
-    }
-</style>
-
+}

@@ -1,4 +1,5 @@
 @page "/rooms"
+@attribute [Authorize(Roles = "Admin")]
 @inject IRoomService RoomService
 @inject IJSRuntime JSRuntime
 
@@ -159,7 +160,7 @@
 }
 
 @code {
-    private List<RoomDto> rooms;
+    private List<RoomDto> rooms = new();
     private List<RoomDto> filteredRooms = new();
     private RoomDto currentRoom = new();
     private bool showModal = false;

@@ -1,9 +1,14 @@
 @page "/medical-records"
+@attribute [Authorize(Roles = "Admin,Doctor")]
 @inject IMedicalRecordService MedicalRecordService
-@inject IPatientService PatientService
+@inject IGetPatientsQueryHandler GetPatientsQueryHandler
 @inject IJSRuntime JSRuntime
+@inject ILogger<MedicalRecords> Logger
 
 @using System.ComponentModel.DataAnnotations
+@using HealthNexus.ApplicationLayer.Patients.DTOs
+@using HealthNexus.ApplicationLayer.Patients.Handlers
+@using HealthNexus.ApplicationLayer.Patients.Queries
 
 <PageTitle>Medical Records - HealthNexus</PageTitle>
 
@@ -19,6 +24,11 @@
         </button>
     </div>
 </div>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger" role="alert">@errorMessage</div>
+}
 
 <!-- Filter -->
 <div class="card shadow-sm border-0 mb-4">
@@ -91,9 +101,13 @@
                                 <button class="btn btn-sm btn-outline-warning me-2" title="Edit" @onclick="@(() => EditRecord(record))">
                                     <i class="bi bi-pencil"></i>
                                 </button>
-                                <button class="btn btn-sm btn-outline-danger" title="Delete" @onclick="@(() => DeleteRecord(record.Id))">
-                                    <i class="bi bi-trash"></i>
-                                </button>
+                                <AuthorizeView Roles="Admin">
+                                    <Authorized>
+                                        <button class="btn btn-sm btn-outline-danger" title="Delete" @onclick="@(() => DeleteRecord(record.Id))">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </Authorized>
+                                </AuthorizeView>
                             </td>
                         </tr>
                     }
@@ -126,17 +140,6 @@
                             }
                         </InputSelect>
                         <ValidationMessage For="@(() => recordForm.PatientId)" />
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">Doctor</label>
-                        <InputSelect class="form-select" @bind-Value="recordForm.DoctorId">
-                            <option value="0">Select Doctor</option>
-                            <option value="2">Dr. John Smith</option>
-                            <option value="3">Dr. Manjeet Singh</option>
-                            <option value="4">Dr. Sara Patel</option>
-                        </InputSelect>
-                        <ValidationMessage For="@(() => recordForm.DoctorId)" />
                     </div>
 
                     <div class="mb-3">
@@ -271,13 +274,14 @@
 @code {
     private List<MedicalRecordDto> Records = new();
     private List<MedicalRecordDto> allRecords = new();
-    private List<PatientDto> Patients = new();
-    private MedicalRecordDto editingRecord;
-    private MedicalRecordDto viewingRecord;
+    private List<PatientResultDto> Patients = new();
+    private MedicalRecordDto? editingRecord;
+    private MedicalRecordDto? viewingRecord;
     private MedicalRecordFormModel recordForm = new();
     private int SearchPatientId = 0;
     private bool showModal = false;
     private bool showViewModal = false;
+    private string? errorMessage;
 
     protected override async Task OnInitializedAsync()
     {
@@ -288,21 +292,16 @@
     {
         try
         {
-            // Load all patients for dropdown
-            Patients = await PatientService.GetAllPatientsAsync();
-            
-            // Load all medical records initially
-            allRecords = new List<MedicalRecordDto>();
-            foreach (var patient in Patients)
-            {
-                var records = await MedicalRecordService.GetRecordsByPatientAsync(patient.Id);
-                allRecords.AddRange(records);
-            }
+            var patientsResult = await GetPatientsQueryHandler.HandleAsync(new GetPatientsQuery());
+            Patients = patientsResult.Patients.ToList();
+            allRecords = await MedicalRecordService.GetAllMedicalRecordsAsync();
             Records = new List<MedicalRecordDto>(allRecords);
+            errorMessage = null;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Console.WriteLine($"Error loading data: {ex.Message}");
+            Logger.LogError(new EventId(7802, "MedicalRecordLoadFailed"), "Medical record load failed.");
+            errorMessage = "Medical records could not be loaded. Please try again.";
         }
     }
 
@@ -314,9 +313,10 @@
             {
                 Records = await MedicalRecordService.GetRecordsByPatientAsync(SearchPatientId);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Console.WriteLine($"Error filtering records: {ex.Message}");
+                Logger.LogError(new EventId(7803, "MedicalRecordFilterFailed"), "Medical record filter failed.");
+                errorMessage = "Medical records could not be filtered. Please try again.";
             }
         }
         else
@@ -339,7 +339,6 @@
         {
             Id = record.Id,
             PatientId = record.PatientId,
-            DoctorId = 2, // Default, would need mapping from DoctorName
             RecordDate = record.RecordDate,
             Diagnosis = record.Diagnosis,
             Treatment = record.Treatment,
@@ -363,7 +362,6 @@
             {
                 Id = recordForm.Id,
                 PatientId = recordForm.PatientId,
-                DoctorName = GetDoctorName(recordForm.DoctorId),
                 RecordDate = recordForm.RecordDate,
                 Diagnosis = recordForm.Diagnosis,
                 Treatment = recordForm.Treatment,
@@ -382,10 +380,12 @@
 
             CloseModal();
             await LoadInitialData();
+            errorMessage = null;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Console.WriteLine($"Error saving record: {ex.Message}");
+            Logger.LogError(new EventId(7804, "MedicalRecordSaveFailed"), "Medical record save failed.");
+            errorMessage = "The medical record could not be saved. Please try again.";
         }
     }
 
@@ -397,23 +397,14 @@
             {
                 await MedicalRecordService.DeleteRecordAsync(recordId);
                 await LoadInitialData();
+                errorMessage = null;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Console.WriteLine($"Error deleting record: {ex.Message}");
+                Logger.LogError(new EventId(7805, "MedicalRecordDeletionFailed"), "Medical record deletion failed.");
+                errorMessage = "The medical record could not be deleted. Please try again.";
             }
         }
-    }
-
-    private string GetDoctorName(int doctorId)
-    {
-        return doctorId switch
-        {
-            2 => "Dr. John Smith",
-            3 => "Dr. Manjeet Singh",
-            4 => "Dr. Sara Patel",
-            _ => ""
-        };
     }
 
     private void CloseModal()
@@ -426,18 +417,19 @@
     private class MedicalRecordFormModel
     {
         public int Id { get; set; }
-        [Required(ErrorMessage = "Patient is required")]
+        [Range(1, int.MaxValue, ErrorMessage = "Patient is required")]
         public int PatientId { get; set; }
-        [Required(ErrorMessage = "Doctor is required")]
-        public int DoctorId { get; set; }
         [Required(ErrorMessage = "Record date is required")]
         public DateTime RecordDate { get; set; }
         [Required(ErrorMessage = "Diagnosis is required")]
-        public string Diagnosis { get; set; }
+        [StringLength(2000)]
+        public string Diagnosis { get; set; } = string.Empty;
         [Required(ErrorMessage = "Treatment is required")]
-        public string Treatment { get; set; }
-        public string Notes { get; set; }
+        [StringLength(2000)]
+        public string Treatment { get; set; } = string.Empty;
+        [StringLength(4000)]
+        public string Notes { get; set; } = string.Empty;
         [Required(ErrorMessage = "Status is required")]
-        public string Status { get; set; }
+        public string Status { get; set; } = string.Empty;
     }
 }
